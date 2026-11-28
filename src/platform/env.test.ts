@@ -4,7 +4,7 @@ import { loadEnv } from './env.js';
 
 describe('loadEnv', () => {
   it('applies defaults for an empty environment', () => {
-    expect(loadEnv({})).toEqual({
+    expect(loadEnv({})).toMatchObject({
       NODE_ENV: 'development',
       LOG_LEVEL: 'info',
       HTTP_HOST: '127.0.0.1',

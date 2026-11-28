@@ -1,18 +1,45 @@
-import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
+import { randomUUID } from 'node:crypto';
 
+import Fastify, { LogController, type FastifyBaseLogger, type FastifyInstance } from 'fastify';
+
+import { registerAuth } from './auth.js';
+import { registerRequestContext } from './context.js';
+import { registerErrorHandling } from './error-handler.js';
+import { registerChannelRoutes } from './routes/channels.routes.js';
+import { registerDeliveryRoutes } from './routes/deliveries.routes.js';
 import { registerHealthRoutes } from './routes/health.routes.js';
+import { registerIncidentRoutes } from './routes/incidents.routes.js';
+import { registerMonitorRoutes } from './routes/monitors.routes.js';
+import { registerUserRoutes } from './routes/users.routes.js';
+import type { ApiServices } from './services.js';
 
 interface ApiDependencies {
-  /** Root logger from platform/logger; typed by its Fastify-facing surface. */
   logger: FastifyBaseLogger;
+  services: ApiServices;
 }
 
 /**
- * HTTP transport layer. Knows about HTTP (routing, status codes, payload schemas) and
- * delegates every business operation to module services passed in `deps`.
+ * HTTP transport. Hook order matters: the context hook opens the business process, then auth
+ * puts the initiating user into it, then routes run; errors from any of them reach the one
+ * global error handler.
  */
-export function buildServer(deps: ApiDependencies): FastifyInstance {
-  const app = Fastify({ loggerInstance: deps.logger });
+export function buildServer({ logger, services }: ApiDependencies): FastifyInstance {
+  const app = Fastify({
+    loggerInstance: logger,
+    genReqId: () => randomUUID(),
+    // Request logs are written by the context hook so that they carry bpId like every other line.
+    logController: new LogController({ disableRequestLogging: true }),
+    bodyLimit: 64 * 1024,
+  });
+  registerRequestContext(app, logger);
+  registerAuth(app, services.users);
+  registerErrorHandling(app, logger);
+
   registerHealthRoutes(app);
+  registerUserRoutes(app, services);
+  registerMonitorRoutes(app, services);
+  registerChannelRoutes(app, services);
+  registerIncidentRoutes(app, services);
+  registerDeliveryRoutes(app, services);
   return app;
 }

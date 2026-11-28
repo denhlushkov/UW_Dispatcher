@@ -41,6 +41,18 @@ cp .env.example .env
 npm run dev:api      # http://127.0.0.1:3000/health
 ```
 
+Прототип працює **на статичних даних у пам'яті** — без БД і Redis. При старті створюються
+демо-користувач, два монітори й webhook-канал; демо-ключ (лише для локального процесу):
+
+```bash
+KEY='Authorization: Bearer uwk_demo-prototype-key-not-a-secret'
+curl -H "$KEY" http://127.0.0.1:3000/v1/monitors
+curl -X POST -H "$KEY" http://127.0.0.1:3000/v1/monitors/<id>/checks   # перевірити зараз
+curl -H "$KEY" "http://127.0.0.1:3000/v1/incidents?status=open"
+```
+
+Повний перелік ендпоінтів і кодів помилок — [spec.md §6](spec.md#6-зовнішній-інтерфейс-api).
+
 ## Команди
 
 | Команда                | Що робить                                                   |
