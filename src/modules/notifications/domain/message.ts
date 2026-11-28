@@ -22,6 +22,8 @@ export function renderText(message: AlertMessage): { subject: string; text: stri
     `Severity: ${event.severity}`,
     `At: ${event.occurredAt.toISOString()}`,
     `Incident: ${event.incidentId}`,
+    // Short event id: a repeated Telegram/email message (no idempotency there) is recognisable.
+    `Event: ${event.id.slice(0, 8)}`,
   ].join('\n');
   return { subject, text };
 }

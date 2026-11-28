@@ -50,16 +50,17 @@ describe('backoffDelayMs (full jitter)', () => {
     expect(backoffDelayMs(3, policy, 0.5)).toBe(2000);
   });
 
-  it('defaults of spec SC-05 add up to about an hour of retries', () => {
+  it('defaults of spec SC-05 give about an hour of backoff ceilings', () => {
     const ceilings = Array.from({ length: DEFAULT_RETRY_POLICY.maxAttempts - 1 }, (_, i) =>
       Math.min(DEFAULT_RETRY_POLICY.maxDelayMs, DEFAULT_RETRY_POLICY.baseDelayMs * 2 ** i),
     );
     expect(DEFAULT_RETRY_POLICY).toEqual({
-      maxAttempts: 8,
+      maxAttempts: 14,
       baseDelayMs: 2000,
       maxDelayMs: 600_000,
     });
-    expect(ceilings.reduce((a, b) => a + b, 0)).toBe(254_000); // worst case ~4.2 min of waiting
+    // 2+4+…+512 s, then 600 s four times: 3422 s ~ 57 min (8 attempts gave only 254 s)
+    expect(ceilings.reduce((a, b) => a + b, 0)).toBe(3_422_000);
   });
 });
 

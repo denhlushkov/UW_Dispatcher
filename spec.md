@@ -554,7 +554,8 @@ sequenceDiagram
 ```
 
 - **Backoff:** `delay = random(0, min(maxDelay, base × 2^(attempt−1)))` (full jitter), типово
-  `base = 2 с`, `maxDelay = 10 хв`, `maxAttempts = 8` (≈ 1 год сумарно).
+  `base = 2 с`, `maxDelay = 10 хв`, `maxAttempts = 14`: сума стель затримок ≈ 57 хв, з full jitter
+  очікувано ≈ 28 хв (до Лаб 3 тут стояло 8 спроб — це лише ≈ 4 хв; помилку знайшов unit-тест backoff).
 - **Інваріанти:** процес упав у `in_flight` → після `lease_until` доставку знову підхоплює будь-який
   воркер (at-least-once, NFR-03); отримувач дедуплікує за `Idempotency-Key`, який однаковий для
   всіх спроб ([ADR-0003](adr/0003-at-least-once-delivery-with-idempotency-keys.md)).

@@ -31,7 +31,7 @@ const EnvSchema = z
     OUTBOX_POLL_MS: ms(2000),
     DELIVERY_POLL_MS: ms(2000),
     RECONCILE_EVERY_MS: ms(60_000),
-    RETRY_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(8),
+    RETRY_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(14),
     RETRY_BASE_DELAY_MS: ms(2000),
     RETRY_MAX_DELAY_MS: ms(600_000),
 

@@ -56,9 +56,9 @@ export interface RetryPolicy {
   maxDelayMs: number;
 }
 
-/** spec SC-05: 2 s base, 10 min cap, 8 attempts (about one hour in total). */
+/** spec SC-05: 2 s base, 10 min cap, 14 attempts: the backoff ceilings add up to ~57 min. */
 export const DEFAULT_RETRY_POLICY: RetryPolicy = {
-  maxAttempts: 8,
+  maxAttempts: 14,
   baseDelayMs: 2_000,
   maxDelayMs: 600_000,
 };
