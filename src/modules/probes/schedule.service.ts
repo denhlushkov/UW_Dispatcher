@@ -1,10 +1,12 @@
 import type { MonitorChanged, MonitorId } from '../catalog/index.js';
 import type { Logger } from '../../platform/logger.js';
 import type { Scheduler } from '../../platform/queue/scheduler.js';
+import { forEachLimited } from '../../shared/concurrency.js';
 import type { MonitorSource } from './ports.js';
 
 export const PROBE_QUEUE = 'probes';
 export const CHECK_JOB = 'check';
+const RECONCILE_PARALLELISM = 50;
 
 /** Deterministic id: re-upserting never duplicates a monitor's schedule (adr/0002). */
 function scheduleIdOf(monitorId: MonitorId): string {
@@ -47,24 +49,22 @@ export class ProbeScheduleService {
     const actual = new Map(
       (await this.scheduler.listSchedules(PROBE_QUEUE)).map((s) => [s.id, s.everyMs]),
     );
-    let upserted = 0;
-    let removed = 0;
-    for (const [id, monitor] of desired) {
-      if (actual.get(id) === monitor.intervalSeconds * 1000) continue;
-      await this.onMonitorChanged({
+    const missing = [...desired].filter(([id, m]) => actual.get(id) !== m.intervalSeconds * 1000);
+    const extra = [...actual.keys()].filter((id) => !desired.has(id));
+    // After a Redis loss every monitor is missing: one awaited round trip each would take
+    // N x RTT (10 000 monitors ~ 10 s); bounded parallelism keeps it to N / 50 x RTT.
+    await forEachLimited(missing, RECONCILE_PARALLELISM, ([, monitor]) =>
+      this.onMonitorChanged({
         monitorId: monitor.id,
         intervalSeconds: monitor.intervalSeconds,
         status: 'active',
-      });
-      upserted += 1;
-    }
-    for (const id of actual.keys()) {
-      if (desired.has(id)) continue;
-      await this.scheduler.removeSchedule(PROBE_QUEUE, id);
-      removed += 1;
-    }
-    if (upserted + removed > 0)
-      this.logger.info({ upserted, removed }, 'probe schedule reconciled');
-    return { upserted, removed };
+      }),
+    );
+    await forEachLimited(extra, RECONCILE_PARALLELISM, (id) =>
+      this.scheduler.removeSchedule(PROBE_QUEUE, id),
+    );
+    const result = { upserted: missing.length, removed: extra.length };
+    if (missing.length + extra.length > 0) this.logger.info(result, 'probe schedule reconciled');
+    return result;
   }
 }
