@@ -1,12 +1,12 @@
 # Специфікація: UW Dispatcher
 
-| Поле          | Значення                                                                       |
-| ------------- | ------------------------------------------------------------------------------ |
-| Статус        | Чернетка v0.1 — Лаб 1: компоненти, межі модулів, модель даних, оновлення даних |
-| Оновлено      | 2026-11-24                                                                     |
-| Формат        | [standards/spec-format.md](standards/spec-format.md)                           |
-| Рішення       | [adr/](adr/README.md)                                                          |
-| Перевіряється | `npm run docs:check` (структура, ID, трасування), `npm run deps:check` (межі)  |
+| Поле          | Значення                                                                      |
+| ------------- | ----------------------------------------------------------------------------- |
+| Статус        | v0.2 — Лаб 2: сценарії й очікувана поведінка, схема БД, запити, помилки       |
+| Оновлено      | 2026-11-29                                                                    |
+| Формат        | [standards/spec-format.md](standards/spec-format.md)                          |
+| Рішення       | [adr/](adr/README.md)                                                         |
+| Перевіряється | `npm run docs:check` (структура, ID, трасування), `npm run deps:check` (межі) |
 
 ## 1. Контекст і цілі
 
@@ -88,7 +88,7 @@ flowchart LR
     api["api<br/>HTTP-транспорт"]
   end
 
-  subgraph workerProc["worker-процес · src/app/worker.main.ts (Лаб 2)"]
+  subgraph workerProc["worker-процес · src/app/worker.main.ts"]
     sched["probes · scheduler"]
     probe["probes · runner"]
     engine["incident-engine"]
@@ -112,21 +112,31 @@ flowchart LR
   notif -->|HTTP / SMTP| channels
 ```
 
-| Модуль            | Відповідальність                                                                                   | Власні таблиці                                            | Публічний API (`index.ts`)                                      |
-| ----------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | --------------------------------------------------------------- |
-| `catalog`         | Конфігурація користувача: користувачі, монітори, канали, підписки; інваріанти конфігурації.        | `users`, `monitors`, `alert_channels`, `monitor_channels` | Типи `Monitor`, `AlertChannel`, `Subscription`; сервіси (Лаб 2) |
-| `probes`          | Розклад перевірок, виконання HTTP-запиту, класифікація `up/slow/fail`, запис результату, агрегати. | `check_results`, `check_rollups_hourly`                   | `CheckResult`, порт `CheckResultHandler`                        |
-| `incident-engine` | Машина станів OK → DEGRADED → DOWN, інциденти, події переходів (transactional outbox).             | `monitor_health`, `incidents`, `incident_events`          | `IncidentEvent`, `MonitorHealth`                                |
-| `notifications`   | Fan-out подій у доставки за підписками, відправка в канали, ретраї з backoff, «мертві» доставки.   | `deliveries`, `delivery_attempts`                         | `Delivery`, `RetryPolicy`                                       |
-| `api`             | HTTP: маршрути, схеми запитів/відповідей, автентифікація, глобальний обробник помилок.             | —                                                         | `buildServer`                                                   |
-| `platform`        | Технічна інфраструктура без бізнес-логіки: env, логер з `bpId`, пул БД, черга, годинник.           | —                                                         | `loadEnv`, `createLogger`, …                                    |
-| `shared`          | Чисте ядро без залежностей: `Brand`, утиліти.                                                      | —                                                         | `Brand`                                                         |
-| `app`             | Composition roots: створюють ресурси й зв'язують модулі (єдине місце, що знає всі реалізації).     | —                                                         | —                                                               |
+| Модуль            | Відповідальність                                                                                                                    | Власні таблиці                                            | Публічний API (`index.ts`)                                      |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | --------------------------------------------------------------- |
+| `catalog`         | Конфігурація користувача: користувачі, монітори, канали, підписки; інваріанти конфігурації.                                         | `users`, `monitors`, `alert_channels`, `monitor_channels` | Типи `Monitor`, `AlertChannel`, `Subscription`; сервіси (Лаб 2) |
+| `probes`          | Розклад перевірок, виконання HTTP-запиту, класифікація `up/slow/fail`, запис результату, агрегати.                                  | `check_results`, `check_rollups_hourly`                   | `CheckResult`, порт `CheckResultHandler`                        |
+| `incident-engine` | Машина станів OK → DEGRADED → DOWN, інциденти, події переходів (transactional outbox).                                              | `monitor_health`, `incidents`, `incident_events`          | `IncidentEvent`, `MonitorHealth`                                |
+| `notifications`   | Fan-out подій у доставки за підписками, відправка в канали, ретраї з backoff, «мертві» доставки.                                    | `deliveries`, `delivery_attempts`                         | `Delivery`, `RetryPolicy`                                       |
+| `api`             | HTTP: маршрути, схеми запитів/відповідей, автентифікація, глобальний обробник помилок.                                              | —                                                         | `buildServer`                                                   |
+| `platform`        | Технічна інфраструктура без бізнес-логіки: env, контекст і логер з `bpId`, пул БД, міграції, черга, годинник, ідемпотентність HTTP. | `schema_migrations`, `idempotency_keys`                   | `loadEnv`, `createLogger`, `runInContext`, `Database`, …        |
+| `shared`          | Чисте ядро без залежностей: `Brand`, утиліти.                                                                                       | —                                                         | `Brand`                                                         |
+| `app`             | Composition roots: створюють ресурси й зв'язують модулі (єдине місце, що знає всі реалізації).                                      | —                                                         | —                                                               |
 
 > **Відхилення від початкової ідеї.** В ідеї проєкту `api` — це «управління конфігурацією». Якщо
 > залишити конфігурацію всередині `api`, то `probes` і `notifications` мусили б імпортувати HTTP-шар,
 > щоб прочитати монітори й канали, а worker-процес тягнув би Fastify. Тому конфігурацію винесено в
 > окремий модуль `catalog`, а `api` — лише транспорт (див. аудит у [defense/lab1](defense/lab1/DEFENSE.md)).
+
+**Два режими зберігання** (`STORAGE` в env), однаковий HTTP API:
+
+| Режим      | Сховища                                                                              | Планувальник                                                         | Процеси                                   | Навіщо                                                                   |
+| ---------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------ |
+| `memory`   | In-memory репозиторії зі статичними даними (seed).                                   | In-memory (`setInterval`).                                           | Один: api-процес виконує й фонові задачі. | Прототип усіх сценаріїв без інфраструктури; швидкі тести сервісів і API. |
+| `postgres` | PostgreSQL-репозиторії ([ADR-0006](adr/0006-postgres-with-sql-tagged-templates.md)). | BullMQ + Redis ([ADR-0002](adr/0002-job-scheduler-bullmq-redis.md)). | api + worker (масштабуються окремо).      | Цільова робота: транзакції, обмеження БД, at-least-once.                 |
+
+Сервіси й маршрути в обох режимах **ті самі** — відрізняються лише реалізації портів, які
+обирає composition root. Це й доводить, що бізнес-логіка не залежить від сховища.
 
 ### 3.2 Потік даних і напрям залежностей
 
@@ -151,22 +161,24 @@ flowchart RL
 
 ```text
 src/
-├── app/                 # composition roots: api.main.ts (+ worker.main.ts у Лаб 2)
-├── api/                 # HTTP-транспорт: server.ts, routes/*.routes.ts, (error-handler.ts)
+├── app/                 # composition roots: api.main.ts, worker.main.ts, migrate.main.ts, container.ts
+├── api/                 # HTTP-транспорт: server.ts, context.ts, auth.ts, error-handler.ts, routes/*.routes.ts
 ├── modules/
-│   ├── catalog/         # index.ts · domain/ · *.service.ts · *.repository.ts
-│   ├── probes/          # index.ts · domain/ · ports.ts · (scheduler, runner)
-│   ├── incident-engine/ # index.ts · domain/ (машина станів — чиста функція)
-│   └── notifications/   # index.ts · domain/ · channels/ (telegram, email, webhook)
-├── platform/            # env.ts · logger.ts · (db/, queue/, context.ts)
-└── shared/              # brand.ts
+│   ├── catalog/         # index.ts · domain/ · ports.ts · *.service.ts · *.repository.ts · memory.ts
+│   ├── probes/          # … + http-probe.ts (IO), schedule.service.ts (розклад), maintenance
+│   ├── incident-engine/ # … domain/state-machine.ts — чиста функція переходів
+│   └── notifications/   # … channels/ (webhook, telegram, email) — відправники
+├── platform/            # env · context (ALS) · logger · clock · db/ (пул, міграції) · queue/ · idempotency/
+└── shared/              # brand.ts · errors.ts
+migrations/              # NNNN_*.sql — схема БД (єдине джерело DDL)
 test/smoke/              # smoke-тест зібраного артефакту
 scripts/check-docs.ts    # перевірка стандартів документації
 ```
 
 Усередині модуля: `index.ts` — єдина точка входу для інших модулів; `domain/` — типи й чисті
-правила (без IO); `*.service.ts` — бізнес-операції й перевірка доступу; `*.repository.ts` —
-єдине місце SQL і транзакцій (Лаб 2).
+правила (без IO); `ports.ts` — інтерфейси репозиторіїв і зовнішніх залежностей модуля;
+`*.service.ts` — бізнес-операції й перевірка доступу; `*.repository.ts` — **єдине** місце SQL і
+транзакцій (PostgreSQL-реалізація портів); `memory.ts` — in-memory реалізація тих самих портів.
 
 ### 3.4 Межі модулів як код
 
@@ -207,6 +219,26 @@ scripts/check-docs.ts    # перевірка стандартів докуме�
 | probes → incident-engine        | Порт `CheckResultHandler`, синхронно в тій самій задачі перевірки.                      | Оцінка стану одразу після перевірки, без проміжної черги.                  |
 | incident-engine → notifications | Transactional outbox: `incident_events.dispatched_at IS NULL`.                          | Подія фіксується в тій самій транзакції, що й перехід стану (ADR-0003).    |
 | notifications → канали          | Черга в таблиці `deliveries` (lease через `FOR UPDATE SKIP LOCKED`) + ретраї з backoff. | Одне джерело істини про стан доставки й журнал спроб.                      |
+| модуль → дані іншого модуля     | Пакетні методи публічного API (`getMany(ids)`), а не JOIN по чужих таблицях.            | Власник таблиці один (§4.2); пакетність прибирає N+1 (§4.4).               |
+
+### 3.6 Керування залежностями та контекст процесу
+
+Рішення — [ADR-0007](adr/0007-composition-root-and-async-context.md). Залежності двох видів
+передаються різними механізмами, і жоден не вимагає протягувати параметри через виклики:
+
+| Що                                                   | Час життя                | Механізм                                                                                                                                       |
+| ---------------------------------------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ресурси: пул БД, Redis/планувальник, годинник, логер | процес                   | Composition root (`src/app/container.ts`) створює їх **один раз** і передає в конструктори репозиторіїв і сервісів.                            |
+| `bpId`, користувач-ініціатор, назва задачі           | один запит / одна задача | `AsyncLocalStorage` (`platform/context.ts`). Контекст відкриває **один** кореневий хук: Fastify `onRequest` або обгортка задачі планувальника. |
+
+- **Логер** читає `bpId` (і `userId`, `job`) з контексту через `mixin` pino — тому кожен рядок
+  будь-якого рівня, з будь-якого шару, зокрема кожна операція БД з її результатом, містить `bpId`
+  без жодного аргументу на місці виклику (NFR-05).
+- **Користувач-ініціатор** записується в контекст хуком автентифікації; сервіси беруть його через
+  `requireActorId()` і самі перевіряють доступ (NFR-08). Маршрути не передають `userId` у сервіси.
+- **`bpId`** генерується на вході (UUID) і повертається клієнту в заголовку `X-Bp-Id` та в тілі
+  помилки; фонові задачі отримують власний `bpId`. Подія інциденту зберігає `bp_id` перевірки,
+  що її породила, — так ланцюг «перевірка → інцидент → доставка» знаходиться між процесами.
 
 ## 4. Модель даних
 
@@ -310,6 +342,7 @@ erDiagram
     text severity
     timestamptz occurred_at
     timestamptz dispatched_at
+    text bp_id
   }
   deliveries {
     uuid id PK
@@ -357,6 +390,38 @@ erDiagram
 Зауваження щодо `check_results`: інциденти **не** мають FK на конкретну перевірку — PK
 партиціонованої таблиці містить `checked_at`, а сирі дані видаляються через 30 днів, тоді як
 інциденти живуть довше. Інцидент зберігає `cause` (код помилки) і `opened_at`.
+
+### 4.3 Схема БД
+
+Єдине джерело DDL — міграції [`migrations/`](migrations/) (`NNNN_назва.sql`), застосовуються
+`npm run db:migrate` ([ADR-0006](adr/0006-postgres-with-sql-tagged-templates.md)): кожен файл — в
+окремій транзакції, під `pg_advisory_lock` (два процеси не мігрують одночасно), застосовані
+версії фіксуються в `schema_migrations`. Діаграма §4.1 і обмеження §4.2 відповідають
+`0001_init.sql`; там же — функції обслуговування партицій.
+
+| Об'єкт                                      | Призначення                                                                                                            |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `uw_ensure_partitions(from date, days int)` | Створює щоденні партиції `check_results_YYYYMMDD` і місячні `check_rollups_hourly_YYYYMM`; ідемпотентна.               |
+| `uw_drop_partitions_before(cutoff date)`    | Видаляє (`DROP TABLE`) щоденні партиції, повністю старші за `cutoff`; повертає їхні назви.                             |
+| `idempotency_keys` (власник — `platform`)   | `PK(owner_id, key)`, `request_hash`, `status_code`, `response`, `expires_at` — відповіді ідемпотентних `POST` (SC-10). |
+| `schema_migrations` (власник — `platform`)  | `version PK`, `name`, `applied_at`.                                                                                    |
+
+Типи: ідентифікатори — `uuid` (`gen_random_uuid()`), час — лише `timestamptz` (UTC), перелічення —
+`text` + `CHECK (… IN …)` (зміна набору значень — проста міграція, без `ALTER TYPE`).
+
+### 4.4 Ключові запити
+
+Усі запити — параметризовані tagged templates (`sql\`… ${value}\``), рядки SQL не склеюються.
+
+| Операція                    | Запит (суть)                                                                                                                                                                                                                                                                                                               | Індекс / механізм                                   |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Автентифікація (SC-01)      | `SELECT id FROM users WHERE api_key_hash = $1` — на кожен автентифікований запит.                                                                                                                                                                                                                                          | `UNIQUE(api_key_hash)`                              |
+| Створення монітора (SC-02)  | `INSERT monitors … RETURNING *`; `INSERT monitor_channels SELECT * FROM unnest($ids, $severities)` — один запит на всі підписки.                                                                                                                                                                                           | складені FK                                         |
+| Оцінка стану (SC-03)        | `INSERT monitor_health … ON CONFLICT DO NOTHING`; `SELECT … FROM monitor_health WHERE monitor_id = $1 FOR UPDATE`; `SELECT … FROM incidents WHERE monitor_id = $1 AND status = 'open'`.                                                                                                                                    | PK, частковий `UNIQUE … WHERE open`                 |
+| Fan-out (SC-04)             | `SELECT … FROM incident_events e JOIN incidents i … WHERE e.dispatched_at IS NULL ORDER BY occurred_at LIMIT $n`; підписки всіх моніторів пачки — **один** `WHERE monitor_id = ANY($ids)`.                                                                                                                                 | частковий індекс outbox                             |
+| Захоплення доставок (SC-05) | `UPDATE deliveries SET status='in_flight', attempts = attempts+1, lease_until = now()+$lease WHERE id IN (SELECT id … WHERE (status IN ('pending','retry_scheduled') AND next_attempt_at <= now()) OR (status='in_flight' AND lease_until < now()) ORDER BY next_attempt_at LIMIT $n FOR UPDATE SKIP LOCKED) RETURNING *`. | частковий індекс черги                              |
+| Метрики (SC-08)             | `SELECT count(*), count(*) FILTER (WHERE outcome='up'), percentile_cont(0.5/0.95) WITHIN GROUP (ORDER BY latency_ms) FROM check_results WHERE monitor_id = $1 AND checked_at >= $from AND checked_at < $to`.                                                                                                               | partition pruning + `(monitor_id, checked_at DESC)` |
+| Списки (N+1)                | `GET /v1/monitors`: монітори (catalog) + стани `monitor_health WHERE monitor_id = ANY($ids)` + відкриті інциденти одним запитом — 3 запити на сторінку, а не 1 + 2N.                                                                                                                                                       | `ANY($ids)` по PK                                   |
 
 ## 5. Ключові сценарії
 
@@ -447,6 +512,10 @@ stateDiagram-v2
 прийшли не по порядку); `UNIQUE(monitor_id) WHERE open` і `UNIQUE(incident_id, kind)` роблять
 повторну обробку безпечною.
 
+**Результат:** за розкладом — рядок `check_results` і, за потреби, подія в outbox; на вимогу
+(`POST /v1/monitors/:id/checks`) — `200` з результатом перевірки й новим станом монітора;
+монітор на паузі → `409`. Недоступність цілі — це результат `fail`, а не помилка API.
+
 ### SC-04 Розсилка подій (fan-out) у доставки
 
 - **Тригер:** періодична задача `dispatch-outbox` (кожні 2 с, одна на кластер — BullMQ job scheduler).
@@ -458,6 +527,8 @@ stateDiagram-v2
 - **Інваріанти:** кроки 3 і 4 — різні транзакції різних модулів; падіння між ними призводить лише
   до повторного кроку 3, який завдяки `ON CONFLICT` нічого не дублює (ідемпотентний fan-out).
   Підтверджений (acknowledged) інцидент не породжує доставок для `escalated`.
+- **Результат:** для кожної пари (подія × відповідний канал) — рівно одна доставка `pending`;
+  подія без жодної підписки просто позначається `dispatched_at`.
 
 ### SC-05 Доставка з ретраями
 
@@ -484,6 +555,10 @@ sequenceDiagram
 - **Інваріанти:** процес упав у `in_flight` → після `lease_until` доставку знову підхоплює будь-який
   воркер (at-least-once, NFR-03); отримувач дедуплікує за `Idempotency-Key`, який однаковий для
   всіх спроб ([ADR-0003](adr/0003-at-least-once-delivery-with-idempotency-keys.md)).
+  Номер спроби в журналі (`attempt_no`) монотонний і після ручного повтору (SC-07): він
+  рахується від журналу, а не від лічильника `attempts`, який повтор обнуляє.
+- **Тригер і результат:** періодична задача `deliver-due` (кожні 2 с) бере до 50 доставок; стан і
+  кожну спробу видно в `GET /v1/deliveries` та в `GET /v1/incidents/:id`.
 
 ### SC-06 Зміна, пауза та видалення монітора
 
@@ -493,6 +568,10 @@ sequenceDiagram
   Далі `MonitorChanged` → probes оновлює/видаляє job scheduler; incident-engine закриває відкритий
   інцидент з `cause = 'monitor_paused' | 'monitor_deleted'` і подією `resolved`.
 - **Інваріанти:** на паузі перевірки не виконуються; ручна перевірка (SC-03 на вимогу) повертає `409`.
+  Якщо закриття інциденту через подію не вдалося, його доробляє `reconcile-schedules` (раз на
+  хвилину): відкритий інцидент неактивного монітора закривається з тією ж причиною.
+- **Результат:** `200` з монітором і новою `version`; `DELETE` → `204`; застаріла `version` → `409`
+  з поточною версією в `detail`; пауза/відновлення ідемпотентні (повтор → `200` без змін).
 
 ### SC-07 Підтвердження інциденту та повтор мертвої доставки
 
@@ -500,12 +579,17 @@ sequenceDiagram
 - **Зміни даних:** `UPDATE incidents SET acknowledged_at, acknowledged_by` (ідемпотентно: повторний
   виклик нічого не змінює); `UPDATE deliveries SET status='pending', attempts=0, next_attempt_at=now()
 WHERE status='dead'` — журнал `delivery_attempts` зберігається.
+- **Результат:** `200` з інцидентом (повторне підтвердження не змінює `acknowledged_at`);
+  повтор доставки → `200` зі статусом `pending`; доставка не в статусі `dead` → `409`.
 
 ### SC-08 Метрики монітора
 
 - **Тригер:** `GET /v1/monitors/:id/stats?from&to`.
 - **Читання:** період ≤ 30 днів — агрегація по `check_results` з відсіканням партицій за
   `checked_at`; старші періоди — по `check_rollups_hourly`. Uptime = `(up + slow) / total`.
+- **Результат:** `200` `{from, to, total, up, slow, fail, uptimePercent, latencyP50Ms,
+latencyP95Ms, incidents}`; без перевірок у періоді — `total = 0`, `uptimePercent = null`;
+  `from ≥ to` або період > 366 днів → `400`.
 
 ### SC-09 Обслуговування часових рядів
 
@@ -513,53 +597,105 @@ WHERE status='dead'` — журнал `delivery_attempts` зберігаєтьс
 - **Зміни даних:** `CREATE TABLE check_results_YYYYMMDD PARTITION OF …` на 7 днів наперед;
   погодинні агрегати за минулу добу → `check_rollups_hourly` (`INSERT … ON CONFLICT DO UPDATE`);
   `DROP TABLE` партицій, старших за 30 днів, лише після успішного rollup.
+- **Інваріанти:** функції ідемпотентні — повторний запуск за ту саму добу нічого не дублює
+  (`ON CONFLICT DO UPDATE`); worker при старті одразу створює партиції, тож вставка перевірки не
+  впаде через відсутню партицію навіть після простою довшого за 7 днів.
+
+### SC-10 Ідемпотентне створення (`Idempotency-Key`)
+
+- **Тригер:** `POST /v1/monitors` або `POST /v1/channels` із заголовком `Idempotency-Key`
+  (1–255 символів; без заголовка запит виконується як звичайний).
+- **Кроки та зміни даних:**
+  1. platform: `INSERT idempotency_keys(owner_id, key, request_hash, status='in_progress')
+ON CONFLICT DO NOTHING` — окрема коротка транзакція.
+  2. Якщо рядок уже був: інший `request_hash` (SHA-256 методу, шляху й тіла) → `422`;
+     `in_progress` → `409` (оригінальний запит ще виконується); завершений → збережена відповідь.
+  3. Інакше — виконується сценарій (SC-02 або створення каналу) у власній транзакції.
+  4. `UPDATE idempotency_keys SET status='completed', status_code, response` для 2xx/4xx;
+     для 5xx рядок видаляється, щоб клієнт міг повторити.
+- **Інваріанти:** повтор після обриву мережі не створює другий монітор; ключ діє в межах
+  користувача 24 год; падіння між кроками 3 і 4 лишає `in_progress` — такий ключ вважається
+  завислим і звільняється через 60 с.
+- **Результат:** та сама відповідь, що й на перший запит, із заголовком `Idempotent-Replayed: true`.
 
 ## 6. Зовнішній інтерфейс (API)
 
 REST + JSON, префікс `/v1`, автентифікація `Authorization: Bearer <apiKey>` (крім `POST /v1/users`
-і `/health`). Помилки — `application/problem+json` (RFC 9457): `{type, title, status, detail, bpId}`.
-Повні схеми запитів, коди помилок та ідемпотентність `POST` — у Лаб 2.
+і `/health`). Кожна відповідь має заголовок `X-Bp-Id`.
 
-| Метод  | Шлях                                | Сценарій | Опис                                              |
-| ------ | ----------------------------------- | -------- | ------------------------------------------------- |
-| GET    | `/health`                           | —        | Liveness (вже реалізовано, smoke-тест).           |
-| POST   | `/v1/users`                         | SC-01    | Реєстрація, повертає API-ключ.                    |
-| GET    | `/v1/monitors`                      | —        | Список моніторів користувача (з поточним станом). |
-| POST   | `/v1/monitors`                      | SC-02    | Створення монітора з підписками.                  |
-| GET    | `/v1/monitors/:id`                  | —        | Монітор + стан + відкритий інцидент.              |
-| PATCH  | `/v1/monitors/:id`                  | SC-06    | Зміна конфігурації (оптимістичне блокування).     |
-| POST   | `/v1/monitors/:id/pause`, `/resume` | SC-06    | Пауза / відновлення.                              |
-| DELETE | `/v1/monitors/:id`                  | SC-06    | М'яке видалення.                                  |
-| PUT    | `/v1/monitors/:id/channels`         | SC-02    | Заміна набору підписок.                           |
-| POST   | `/v1/monitors/:id/checks`           | SC-03    | Перевірити зараз (на вимогу).                     |
-| GET    | `/v1/monitors/:id/checks`           | —        | Історія перевірок (`from`, `to`, `limit`).        |
-| GET    | `/v1/monitors/:id/stats`            | SC-08    | Метрики за період.                                |
-| GET    | `/v1/channels`, POST `/v1/channels` | —        | Список / створення каналів.                       |
-| DELETE | `/v1/channels/:id`                  | —        | Видалення каналу (м'яке).                         |
-| GET    | `/v1/incidents`                     | —        | Інциденти (`status`, `monitorId`).                |
-| GET    | `/v1/incidents/:id`                 | —        | Інцидент + події + доставки.                      |
-| POST   | `/v1/incidents/:id/acknowledge`     | SC-07    | Підтвердження інциденту.                          |
-| GET    | `/v1/deliveries`                    | —        | Журнал доставок (`status=dead` тощо).             |
-| POST   | `/v1/deliveries/:id/retry`          | SC-07    | Повтор мертвої доставки.                          |
+**Помилки** — `application/problem+json` (RFC 9457), формує **один** глобальний обробник:
+`{type: "urn:uw:problem:<code>", title, status, detail, bpId, errors?}`, де `errors` —
+`[{path, message}]` для `400`. Тексти внутрішніх помилок (`500`) клієнту не показуються.
+
+**Валідація** — zod-схема на кожен `body`/`query`/`params` у маршруті; доменні інваріанти
+(`degradedLatencyMs < timeoutMs`, конфіг каналу за `kind`) — у `domain/`; останній рубіж — `CHECK`
+і FK у БД. Невідомі поля тіла відкидаються (`400`), а не ігноруються.
+
+| Метод  | Шлях                                | Сценарій | Успіх | Помилки (крім 400/401) | Опис                                                 |
+| ------ | ----------------------------------- | -------- | ----- | ---------------------- | ---------------------------------------------------- |
+| GET    | `/health`                           | —        | 200   | —                      | Liveness.                                            |
+| POST   | `/v1/users`                         | SC-01    | 201   | 409                    | Реєстрація, повертає API-ключ (один раз).            |
+| GET    | `/v1/me`                            | SC-01    | 200   | —                      | Хто я (перевірка ключа).                             |
+| GET    | `/v1/monitors`                      | —        | 200   | —                      | Монітори користувача з поточним станом і інцидентом. |
+| POST   | `/v1/monitors`                      | SC-02    | 201   | 404 канал, 409, 422    | Створення з підписками; `Idempotency-Key` (SC-10).   |
+| GET    | `/v1/monitors/:id`                  | —        | 200   | 404                    | Монітор + стан + відкритий інцидент + підписки.      |
+| PATCH  | `/v1/monitors/:id`                  | SC-06    | 200   | 404, 409               | Зміна конфігурації; тіло містить `version`.          |
+| POST   | `/v1/monitors/:id/pause`, `/resume` | SC-06    | 200   | 404                    | Пауза / відновлення (ідемпотентні).                  |
+| DELETE | `/v1/monitors/:id`                  | SC-06    | 204   | 404                    | М'яке видалення.                                     |
+| PUT    | `/v1/monitors/:id/channels`         | SC-02    | 200   | 404                    | Заміна набору підписок (ідемпотентна).               |
+| POST   | `/v1/monitors/:id/checks`           | SC-03    | 200   | 404, 409               | Перевірити зараз.                                    |
+| GET    | `/v1/monitors/:id/checks`           | —        | 200   | 404                    | Історія перевірок (`from`, `to`, `limit` ≤ 500).     |
+| GET    | `/v1/monitors/:id/stats`            | SC-08    | 200   | 404                    | Метрики за період (`from`, `to`).                    |
+| GET    | `/v1/channels`                      | —        | 200   | —                      | Канали (секрети замасковані, NFR-07).                |
+| POST   | `/v1/channels`                      | —        | 201   | 409, 422               | Створення каналу; `Idempotency-Key` (SC-10).         |
+| DELETE | `/v1/channels/:id`                  | —        | 204   | 404                    | М'яке видалення; підписки на канал видаляються.      |
+| GET    | `/v1/incidents`                     | —        | 200   | —                      | Інциденти (`status`, `monitorId`, `limit`).          |
+| GET    | `/v1/incidents/:id`                 | FR-10    | 200   | 404                    | Інцидент + події + доставки + спроби.                |
+| POST   | `/v1/incidents/:id/acknowledge`     | SC-07    | 200   | 404                    | Підтвердження (ідемпотентне).                        |
+| GET    | `/v1/deliveries`                    | —        | 200   | —                      | Журнал доставок (`status`, `limit`).                 |
+| POST   | `/v1/deliveries/:id/retry`          | SC-07    | 200   | 404, 409               | Повтор мертвої доставки.                             |
+
+**Основні схеми** (повні — zod-схеми в `src/api/routes/*.routes.ts`):
+
+- `POST /v1/monitors`: `{name, url, method = GET, expectedStatus = [200], timeoutMs = 5000,
+intervalSeconds = 60, degradedLatencyMs = 2000, failureThreshold = 3, recoveryThreshold = 2,
+channels = [{channelId, minSeverity = degraded}]}`; `url` — лише `http`/`https`.
+- `POST /v1/channels`: `{name, kind: telegram, config: {chatId}}` | `{…, kind: email, config: {to}}` |
+  `{…, kind: webhook, config: {url, signingSecret (≥ 16 символів)}}`; `signingSecret` у відповідях
+  не повертається.
+- Webhook-доставка: `POST url`, тіло `{event: {id, kind, severity, occurredAt}, incident: {id},
+monitor: {id, name, url}}`, заголовки `Idempotency-Key`, `X-UW-Timestamp`,
+  `X-UW-Signature: sha256=hex(HMAC(signingSecret, timestamp + "." + body))`.
 
 ## 7. Помилки та збої
 
-Початковий перелік (деталізується в Лаб 2 разом з реалізацією).
+Помилка перекладається в HTTP-код **лише** в глобальному обробнику (`src/api/error-handler.ts`).
+Сервіси кидають доменні помилки (`shared/errors.ts`), репозиторії перекладають помилки драйвера
+в доменні (порушення унікальності → `ConflictError`, FK → `NotFoundError`, втрата з'єднання →
+`DependencyUnavailableError`). `try/catch` є лише там, де є конкретна дія: ретрай, деградація,
+переклад помилки.
 
-| Ситуація                              | Поведінка                                                                                        |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Невалідний запит                      | `400` problem+json з переліком полів; у БД нічого не пишеться.                                   |
-| Немає/невірний API-ключ               | `401`.                                                                                           |
-| Чужий або видалений ресурс            | `404` (NFR-08).                                                                                  |
-| Конфлікт версій / дубль імені / email | `409`.                                                                                           |
-| PostgreSQL недоступний                | API → `503` з `Retry-After`; старт процесу падає одразу (`SELECT now()` при ініціалізації пулу). |
-| Redis недоступний                     | API працює (розклад підхопить звірка); перевірки призупиняються; доставки не залежать від Redis. |
-| Ціль не відповідає / таймаут          | Це не помилка системи, а результат `fail` (SC-03).                                               |
-| Канал повертає 5xx / 429 / таймаут    | Ретрай з backoff; після `maxAttempts` — `dead` (SC-05).                                          |
-| Канал повертає 4xx (крім 408/429)     | Одразу `dead`: повтор не допоможе (невірний URL/токен).                                          |
-| Воркер упав посеред доставки          | Lease спливає → повторна доставка з тим самим `Idempotency-Key`.                                 |
-| Перевірки монітора перекриваються     | `FOR UPDATE` на `monitor_health` + ігнор результатів з `checked_at ≤ last_check_at`.             |
-| Невалідне оточення при старті         | Процес завершується з кодом 1 до прийому трафіку (`loadEnv`, реалізовано).                       |
+| Ситуація                                               | Поведінка                                                                                                                                           |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Невалідний запит (схема, невідоме поле, JSON)          | `400` problem+json з `errors[]`; у БД нічого не пишеться.                                                                                           |
+| Порушено доменний інваріант                            | `400` (`degradedLatencyMs ≥ timeoutMs` тощо) — перевіряється до звернення до БД.                                                                    |
+| Немає/невірний API-ключ                                | `401`; сирий ключ не логується (redact `authorization`).                                                                                            |
+| Чужий або видалений ресурс                             | `404` (NFR-08) — і для читання, і для зміни; відповідь не відрізняє «чужий» від «немає».                                                            |
+| Конфлікт версій / дубль імені / email                  | `409`; дубль імені ловить частковий `UNIQUE` у БД (без гонки «перевірив → вставив»).                                                                |
+| Підписка на чужий / неіснуючий канал                   | `404` для каналу: складений FK відхиляє вставку, репозиторій перекладає `23503`.                                                                    |
+| `Idempotency-Key` з іншим тілом / ще виконується       | `422` / `409` (SC-10).                                                                                                                              |
+| PostgreSQL недоступний на старті                       | Процес завершується з кодом 1: пул ініціалізується явно з `SELECT now()` до прийому трафіку.                                                        |
+| PostgreSQL недоступний під час запиту                  | `503` + `Retry-After: 5`; транзакція відкочена драйвером; помилка в лозі з `bpId`.                                                                  |
+| Серіалізаційний конфлікт / deadlock (`40001`, `40P01`) | Транзакція повторюється до 3 разів (з затримкою), далі `503`.                                                                                       |
+| Redis недоступний                                      | API працює: зміна розкладу логується як `warn`, розклад відновить `reconcile-schedules`; перевірки за розкладом стоять; доставки (PostgreSQL) — ні. |
+| Ціль не відповідає / таймаут / DNS / TLS               | Не помилка системи, а результат `fail` з `errorCode` (SC-03).                                                                                       |
+| Перевірка прийшла не по порядку / двічі                | Ігнорується (`checked_at ≤ last_check_at`) під `FOR UPDATE`; рядок `check_results` лишається.                                                       |
+| Канал повертає 5xx / 408 / 429 / мережа                | Ретрай з backoff + jitter; після `maxAttempts` — `dead` (SC-05).                                                                                    |
+| Канал повертає інший 4xx або не налаштований           | Одразу `dead`: повтор не допоможе (невірний URL/токен); видно в `GET /v1/deliveries?status=dead`.                                                   |
+| Воркер упав посеред доставки                           | Lease спливає → повторна доставка з тим самим `Idempotency-Key`.                                                                                    |
+| Задача BullMQ упала                                    | Ретрай задачі (3 спроби, експоненційно); перевірка — наступний тік розкладу.                                                                        |
+| Невалідне оточення при старті                          | Процес завершується з кодом 1 до прийому трафіку (`loadEnv`).                                                                                       |
+| Непередбачена помилка                                  | `500` з `bpId`, без деталей; повний стек — у лозі з тим самим `bpId`.                                                                               |
 
 ## 8. Трасування
 
@@ -585,14 +721,18 @@ REST + JSON, префікс `/v1`, автентифікація `Authorization: 
 | SC-07 | api, incident-engine, notifications   | —    | FR-10                                                                 |
 | SC-08 | api, probes                           | 0004 | FR-11                                                                 |
 | SC-09 | probes                                | 0004 | NFR-04                                                                |
+| SC-10 | api, platform                         | 0006 | інтеграційний тест повтору з тим самим ключем (Лаб 3)                 |
 
-Межі модулів (§3.4) перевіряються автоматично вже зараз: `npm run deps:check`.
+Межі модулів (§3.4) перевіряються автоматично: `npm run deps:check`. NFR-05 (`bpId` у кожному
+рядку логу) — ADR-0007, демонстрація в [defense/lab2](defense/lab2/DEFENSE.md).
 
 ## 9. Відкриті питання
 
-1. Email: SMTP-сервер чи HTTP API провайдера? Впливає на класифікацію помилок (SMTP 4xx/5xx).
-2. Telegram: один бот платформи (токен у env) чи бот користувача? Поки що — один бот платформи.
+1. ~~Email: SMTP чи HTTP API провайдера?~~ Вирішено в Лаб 2: HTTP API провайдера
+   (`EMAIL_API_URL`, `EMAIL_API_TOKEN`) — та сама класифікація відповідей, що й у webhook (§7).
+2. ~~Telegram: бот платформи чи користувача?~~ Вирішено: один бот платформи (`TELEGRAM_BOT_TOKEN`);
+   канал зберігає лише `chatId`. Без токена доставка в Telegram одразу `dead` («не налаштовано»).
 3. Чи потрібні вікна обслуговування (maintenance windows), що придушують сповіщення?
 4. Чи рахувати `slow` як «доступний» в uptime? Поки що так (SC-08).
 5. Ліміт моніторів на користувача й мінімальний інтервал для захисту від зловживань (SSRF/DoS цілей):
-   заборона приватних IP-діапазонів у `url` — обов'язково до публічного запуску.
+   заборона приватних IP-діапазонів у `url` — обов'язково до публічного запуску (див. аудит Лаб 2).
