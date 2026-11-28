@@ -82,7 +82,10 @@ class MemoryUsers implements UsersRepository {
   create(user: { email: string; apiKeyHash: string }): Promise<User> {
     return defer(() => {
       for (const existing of this.db.users.values()) {
-        if (existing.email === user.email) throw new ConflictError('email is already registered');
+        // citext in PostgreSQL: emails are unique regardless of case.
+        if (existing.email.toLowerCase() === user.email.toLowerCase()) {
+          throw new ConflictError('email is already registered');
+        }
       }
       const row = { ...user, id: randomUUID() as UserId, createdAt: this.db.clock.now() };
       this.db.users.set(row.id, row);
