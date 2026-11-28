@@ -37,7 +37,7 @@ const CreateBody = z.discriminatedUnion('kind', [
 export function registerChannelRoutes(app: FastifyInstance, { channels }: ApiServices): void {
   app.get('/v1/channels', async () => ({ items: (await channels.list()).map(presentChannel) }));
 
-  app.post('/v1/channels', async (request, reply) => {
+  app.post('/v1/channels', { config: { idempotent: true } }, async (request, reply) => {
     const body = CreateBody.parse(request.body);
     const config = { kind: body.kind, ...body.config } as ChannelConfig;
     const channel = await channels.create(body.name, config);

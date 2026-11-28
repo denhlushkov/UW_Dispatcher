@@ -21,17 +21,17 @@ Email або Webhook з гарантією at-least-once, експоненцій
 
 ## Документація
 
-| Що                   | Де                                |
-| -------------------- | --------------------------------- |
-| Специфікація         | [spec.md](spec.md)                |
-| Архітектурні рішення | [adr/](adr/README.md)             |
-| Інженерні стандарти  | [standards/](standards/README.md) |
-| Захист лабораторних  | [Лаб 1](defense/lab1/DEFENSE.md)  |
+| Що                   | Де                                                                  |
+| -------------------- | ------------------------------------------------------------------- |
+| Специфікація         | [spec.md](spec.md)                                                  |
+| Архітектурні рішення | [adr/](adr/README.md)                                               |
+| Інженерні стандарти  | [standards/](standards/README.md)                                   |
+| Захист лабораторних  | [Лаб 1](defense/lab1/DEFENSE.md) · [Лаб 2](defense/lab2/DEFENSE.md) |
 
 ## Стек
 
 Node.js 24 · TypeScript 6 (strict, ESM) · Fastify 5 · zod 4 · pino · Vitest ·
-PostgreSQL (партиціонування, Лаб 2) · BullMQ + Redis (Лаб 2). Обґрунтування — [ADR-0001](adr/0001-modular-monolith-on-typescript.md).
+PostgreSQL 17 (postgres.js, SQL tagged templates, партиціонування) · BullMQ + Redis. Обґрунтування — [ADR-0001](adr/0001-modular-monolith-on-typescript.md).
 
 ## Швидкий старт
 
@@ -53,6 +53,17 @@ curl -H "$KEY" "http://127.0.0.1:3000/v1/incidents?status=open"
 
 Повний перелік ендпоінтів і кодів помилок — [spec.md §6](spec.md#6-зовнішній-інтерфейс-api).
 
+**Режим PostgreSQL** (цільовий): PostgreSQL і Redis у Docker на ізольованих портах
+`127.0.0.1:55432` / `127.0.0.1:56379` ([compose.yaml](compose.yaml)).
+
+```bash
+npm run infra:up       # docker compose up -d --wait
+# у .env: STORAGE=postgres (DATABASE_URL і REDIS_URL уже вказують на compose)
+npm run db:migrate     # migrations/*.sql
+npm run dev:api        # HTTP API
+npm run dev:worker     # перевірки, інциденти, розсилка, доставки, обслуговування партицій
+```
+
 ## Команди
 
 | Команда                | Що робить                                                   |
@@ -62,6 +73,9 @@ curl -H "$KEY" "http://127.0.0.1:3000/v1/incidents?status=open"
 | `npm run fix`          | Автоформатування + автовиправлення лінтера.                 |
 | `npm test`             | Unit-тести.                                                 |
 | `npm run build`        | Збірка в `dist/`.                                           |
+| `npm run infra:up`     | PostgreSQL + Redis у Docker (`infra:down` — зупинити).      |
+| `npm run db:migrate`   | Застосувати міграції до `DATABASE_URL`.                     |
+| `npm run dev:worker`   | Worker-процес (режим `postgres`).                           |
 | `npm run test:smoke`   | Smoke-тест зібраного артефакту (`dist/`).                   |
 | `npm run deps:check`   | Перевірка меж модулів (dependency-cruiser).                 |
 | `npm run deps:graph`   | Діаграма залежностей модулів у форматі Mermaid.             |
@@ -77,12 +91,13 @@ src/
 ├── app/        # composition roots (точки входу процесів)
 ├── api/        # HTTP-транспорт (Fastify)
 ├── modules/    # catalog · probes · incident-engine · notifications
-├── platform/   # env, логер, (БД, черга)
+├── platform/   # env, контекст (bpId), логер, БД, міграції, черга, ідемпотентність
 └── shared/     # чисте ядро без залежностей
 adr/            # архітектурні рішення (MADR)
 standards/      # інженерні стандарти курсу
 defense/        # матеріали захисту лабораторних
 scripts/        # перевірка стандартів документації
+migrations/     # схема БД (SQL)
 test/           # smoke (далі — integration, e2e)
 ```
 

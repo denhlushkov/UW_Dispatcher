@@ -34,3 +34,4 @@ export { DispatchService } from './dispatch.service.js';
 export { SenderService } from './sender.service.js';
 export { DeliveriesService } from './deliveries.service.js';
 export { createMemoryDeliveries } from './memory.js';
+export { createPgDeliveries } from './deliveries.repository.js';

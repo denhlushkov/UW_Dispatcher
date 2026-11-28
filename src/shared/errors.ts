@@ -53,3 +53,20 @@ export class NotFoundError extends AppError {
 export class ConflictError extends AppError {
   readonly code = 'conflict';
 }
+
+/** Well-formed request that cannot be processed, e.g. an idempotency key reused with another body. */
+export class UnprocessableError extends AppError {
+  readonly code = 'unprocessable';
+}
+
+/** A backing service (PostgreSQL, Redis) cannot be reached; the client should retry later. */
+export class DependencyUnavailableError extends AppError {
+  readonly code = 'dependency-unavailable';
+
+  constructor(
+    readonly dependency: string,
+    options?: ErrorOptions,
+  ) {
+    super(`${dependency} is unavailable`, options);
+  }
+}

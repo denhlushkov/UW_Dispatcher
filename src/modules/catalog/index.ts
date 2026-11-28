@@ -42,3 +42,4 @@ export { UsersService } from './users.service.js';
 export { MonitorsService, type CreateMonitorInput, type MonitorPatch } from './monitors.service.js';
 export { ChannelsService } from './channels.service.js';
 export { createMemoryCatalog, type CatalogRepositories } from './memory.js';
+export { createPgCatalog } from './catalog.repository.js';

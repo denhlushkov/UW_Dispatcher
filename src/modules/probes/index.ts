@@ -18,3 +18,4 @@ export { ChecksService, RAW_RETENTION_DAYS, type PeriodStats } from './checks.se
 export { CHECK_JOB, PROBE_QUEUE, ProbeScheduleService } from './schedule.service.js';
 export { MaintenanceService } from './maintenance.service.js';
 export { createMemoryTimeSeries, mergeRollups } from './memory.js';
+export { createPgTimeSeries } from './checks.repository.js';

@@ -57,8 +57,8 @@ beforeAll(async () => {
 
   const env = loadEnv({ NODE_ENV: 'test', LOG_LEVEL: 'debug' });
   const logger = createLogger(env, sink);
-  container = createContainer(env, logger);
-  app = buildServer({ logger, services: container.services });
+  container = await createContainer(env, logger, 'api');
+  app = buildServer({ logger, services: container.services, idempotency: container.idempotency });
   await app.ready();
 });
 

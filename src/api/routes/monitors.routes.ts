@@ -92,7 +92,7 @@ export function registerMonitorRoutes(app: FastifyInstance, services: ApiService
     const [[health], [open], subscriptions] = await Promise.all([
       incidents.healthOf([id]),
       incidents.openFor([id]),
-      withChannels ? monitors.subscriptions(id) : Promise.resolve(undefined),
+      withChannels ? monitors.subscriptionsFor([id]) : Promise.resolve(undefined),
     ]);
     return presentMonitor(monitor, health, open, subscriptions);
   }
@@ -105,7 +105,7 @@ export function registerMonitorRoutes(app: FastifyInstance, services: ApiService
     return { items: presentMonitors(list, health, open) };
   });
 
-  app.post('/v1/monitors', async (request, reply) => {
+  app.post('/v1/monitors', { config: { idempotent: true } }, async (request, reply) => {
     const body = CreateBody.parse(request.body);
     const monitor = await monitors.create({
       name: body.name,

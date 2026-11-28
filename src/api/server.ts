@@ -5,17 +5,20 @@ import Fastify, { LogController, type FastifyBaseLogger, type FastifyInstance } 
 import { registerAuth } from './auth.js';
 import { registerRequestContext } from './context.js';
 import { registerErrorHandling } from './error-handler.js';
+import { registerIdempotency } from './idempotency.js';
 import { registerChannelRoutes } from './routes/channels.routes.js';
 import { registerDeliveryRoutes } from './routes/deliveries.routes.js';
 import { registerHealthRoutes } from './routes/health.routes.js';
 import { registerIncidentRoutes } from './routes/incidents.routes.js';
 import { registerMonitorRoutes } from './routes/monitors.routes.js';
 import { registerUserRoutes } from './routes/users.routes.js';
+import type { IdempotencyStore } from '../platform/idempotency/store.js';
 import type { ApiServices } from './services.js';
 
 interface ApiDependencies {
   logger: FastifyBaseLogger;
   services: ApiServices;
+  idempotency: IdempotencyStore;
 }
 
 /**
@@ -23,7 +26,7 @@ interface ApiDependencies {
  * puts the initiating user into it, then routes run; errors from any of them reach the one
  * global error handler.
  */
-export function buildServer({ logger, services }: ApiDependencies): FastifyInstance {
+export function buildServer({ logger, services, idempotency }: ApiDependencies): FastifyInstance {
   const app = Fastify({
     loggerInstance: logger,
     genReqId: () => randomUUID(),
@@ -34,6 +37,7 @@ export function buildServer({ logger, services }: ApiDependencies): FastifyInsta
   registerRequestContext(app, logger);
   registerAuth(app, services.users);
   registerErrorHandling(app, logger);
+  registerIdempotency(app, idempotency, logger);
 
   registerHealthRoutes(app);
   registerUserRoutes(app, services);

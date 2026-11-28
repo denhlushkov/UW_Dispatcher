@@ -394,15 +394,17 @@ erDiagram
 ### 4.3 Схема БД
 
 Єдине джерело DDL — міграції [`migrations/`](migrations/) (`NNNN_назва.sql`), застосовуються
-`npm run db:migrate` ([ADR-0006](adr/0006-postgres-with-sql-tagged-templates.md)): кожен файл — в
-окремій транзакції, під `pg_advisory_lock` (два процеси не мігрують одночасно), застосовані
-версії фіксуються в `schema_migrations`. Діаграма §4.1 і обмеження §4.2 відповідають
+`npm run db:migrate` ([ADR-0006](adr/0006-postgres-with-sql-tagged-templates.md)): усі нові файли — в
+одній транзакції під `pg_advisory_xact_lock` (два процеси не мігрують одночасно, а збій посередині
+не лишає схему наполовину зміненою), застосовані версії фіксуються в `schema_migrations`. Діаграма §4.1 і обмеження §4.2 відповідають
 `0001_init.sql`; там же — функції обслуговування партицій.
 
 | Об'єкт                                      | Призначення                                                                                                            |
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `uw_ensure_partitions(from date, days int)` | Створює щоденні партиції `check_results_YYYYMMDD` і місячні `check_rollups_hourly_YYYYMM`; ідемпотентна.               |
-| `uw_drop_partitions_before(cutoff date)`    | Видаляє (`DROP TABLE`) щоденні партиції, повністю старші за `cutoff`; повертає їхні назви.                             |
+| `uw_ensure_rollup_partition(day date)`      | Місячна партиція rollups для дня, який агрегується (rollup старого дня).                                               |
+| `uw_raw_partition_days()`                   | Дні (UTC), для яких існує сира партиція `check_results_*`.                                                             |
+| `uw_drop_raw_partition(day date)`           | `DROP TABLE` партиції одного дня — O(1) retention (NFR-04); правило «лише після rollup» — у `MaintenanceService`.      |
 | `idempotency_keys` (власник — `platform`)   | `PK(owner_id, key)`, `request_hash`, `status_code`, `response`, `expires_at` — відповіді ідемпотентних `POST` (SC-10). |
 | `schema_migrations` (власник — `platform`)  | `version PK`, `name`, `applied_at`.                                                                                    |
 

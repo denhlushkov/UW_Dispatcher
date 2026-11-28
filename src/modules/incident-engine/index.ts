@@ -29,3 +29,4 @@ export type {
 } from './ports.js';
 export { IncidentsService, type IncidentDetails } from './incidents.service.js';
 export { createMemoryIncidents } from './memory.js';
+export { createPgIncidents } from './incidents.repository.js';
