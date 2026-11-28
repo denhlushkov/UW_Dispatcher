@@ -41,7 +41,9 @@ Hook — швидкий зворотний зв'язок, CI — гаранті�
 ## CI
 
 `.github/workflows/ci.yml`: на кожен push і PR у `main` — `npm ci`, `npm run verify`,
-`npm audit --audit-level=high`. Червоний CI блокує merge.
+`npm audit --audit-level=high`. Червоний CI блокує merge: на `main` увімкнено branch protection з
+обов'язковим статусом `verify` (діє й для адміністратора), тож зміни потрапляють у `main` лише
+через PR із зеленим CI.
 
 ## Правила
 

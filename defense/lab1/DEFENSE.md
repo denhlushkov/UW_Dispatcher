@@ -3,7 +3,7 @@
 | Поле           | Значення                                                                                                                                                                                |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Проєкт         | UW Dispatcher — Uptime & Webhook Dispatcher                                                                                                                                             |
-| Гілка / PR     | `feature/lab1-foundation` → `main` (посилання на PR додається після відкриття)                                                                                                          |
+| Гілка / PR     | `feature/lab1-foundation` → `main`, [PR #1](https://github.com/denhlushkov/UW_Dispatcher/pull/1)                                                                                        |
 | Перевірити все | `npm install && npm run verify`                                                                                                                                                         |
 | Ключові файли  | [README](../../README.md) · [spec.md](../../spec.md) · [standards/](../../standards/README.md) · [adr/](../../adr/README.md) · [.dependency-cruiser.cjs](../../.dependency-cruiser.cjs) |
 
@@ -85,6 +85,22 @@ husky - commit-msg script failed (code 1)
 ```
 
 Усі коміти гілки пройшли через ці hooks (жодного `--no-verify`).
+
+**E. Обхід hook-ів (`--no-verify`) не дає потрапити в `main`.** CI ([ci.yml](../../.github/workflows/ci.yml))
+запускає той самий `npm run verify`, а для `main` увімкнено branch protection: зміни лише через PR,
+обов'язковий статус `verify` на актуальній гілці, правило діє й для адміністратора, force-push і
+видалення гілки заборонені. Стан налаштування (`gh api repos/denhlushkov/UW_Dispatcher/branches/main/protection`):
+
+```json
+{
+  "checks": ["verify"],
+  "strict": true,
+  "enforce_admins": true,
+  "pr_required": true,
+  "force_push": false,
+  "deletions": false
+}
+```
 
 ## 4. Стандарти: самостійні й захищені
 
@@ -215,8 +231,9 @@ flowchart LR
 
 ### 6.3 Обмеження й ризики
 
-- Hook можна обійти `--no-verify` → гарантією є CI; для `main` слід увімкнути branch protection з
-  обов'язковим статусом `ci / verify` (налаштування GitHub, поза репозиторієм).
+- Hook можна обійти `--no-verify` → гарантією є CI і branch protection на `main` (§3, E). Захист —
+  налаштування GitHub, а не файл у репозиторії: його можна вимкнути в Settings, і жоден чекер у
+  репозиторії цього не помітить.
 - Правила меж — регулярні вирази шляхів: перейменування теки може тихо вимкнути правило.
   Пом'якшення — процедура з навмисними порушеннями (§5) при зміні конфігурації.
 - `docs:check` перевіряє структуру, а не якість аргументації — це пункт DoD для рев'ю.
