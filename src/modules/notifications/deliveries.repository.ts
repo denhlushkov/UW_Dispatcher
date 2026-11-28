@@ -10,7 +10,11 @@ import {
   type DeliveryStatus,
 } from './domain/delivery.js';
 import type { DeliveryDecision } from './domain/retry.js';
-import type { AttemptRecord, DeliveriesRepository, NewDelivery } from './ports.js';
+import type { AttemptResult, DeliveriesRepository, NewDelivery } from './ports.js';
+
+function nextAttemptAt(decision: DeliveryDecision, now: Date): Date | null {
+  return decision.status === 'retry_scheduled' ? new Date(now.getTime() + decision.delayMs) : null;
+}
 
 interface DeliveryRow {
   id: string;
@@ -102,33 +106,41 @@ class PgDeliveries implements DeliveriesRepository {
     return rows.map(toDelivery);
   }
 
-  async recordAttempt(
-    id: DeliveryId,
-    attempt: AttemptRecord,
-    decision: DeliveryDecision,
-    now: Date,
-  ): Promise<void> {
-    const nextAttemptAt =
-      decision.status === 'retry_scheduled' ? new Date(now.getTime() + decision.delayMs) : null;
-    const deliveredAt = decision.status === 'delivered' ? now : null;
-    await this.db.transaction('deliveries.record-attempt', async (tx) => {
+  async recordAttempts(results: readonly AttemptResult[], now: Date): Promise<void> {
+    if (results.length === 0) return;
+    const ids = results.map((r) => r.deliveryId);
+    const iso = (date: Date | null): string | null => date?.toISOString() ?? null;
+    const errors = results.map((r) => r.attempt.error);
+    const starts = results.map((r) => iso(r.attempt.startedAt));
+    const durations = results.map((r) => r.attempt.durationMs);
+    const outcomes = results.map((r) => r.attempt.outcome);
+    const responses = results.map((r) => r.attempt.responseStatus);
+    const statuses = results.map((r) => r.decision.status);
+    const nexts = results.map((r) => iso(nextAttemptAt(r.decision, now)));
+    const delivered = results.map((r) => iso(r.decision.status === 'delivered' ? now : null));
+    await this.db.transaction('deliveries.record-attempts', async (tx) => {
       // attempt_no continues the journal across manual retries, which reset `attempts`.
       await tx.query(
-        'attempt.insert',
+        'attempts.insert',
         (sql) => sql`
           insert into delivery_attempts
             (delivery_id, attempt_no, started_at, duration_ms, outcome, response_status, error)
-          values (${id},
-            (select coalesce(max(attempt_no), 0) + 1 from delivery_attempts where delivery_id = ${id}),
-            ${attempt.startedAt}, ${attempt.durationMs}, ${attempt.outcome}, ${attempt.responseStatus},
-            ${attempt.error})`,
+          select t.id,
+            coalesce((select max(a.attempt_no) from delivery_attempts a where a.delivery_id = t.id), 0) + 1,
+            t.started_at, t.duration_ms, t.outcome, t.response_status, t.error
+          from unnest(${ids}::uuid[], ${starts}::timestamptz[], ${durations}::int[],
+            ${outcomes}::text[], ${responses}::smallint[], ${errors}::text[])
+            as t(id, started_at, duration_ms, outcome, response_status, error)`,
       );
       await tx.query(
-        'delivery.update',
+        'deliveries.update',
         (sql) => sql`
-          update deliveries set status = ${decision.status}, lease_until = null,
-            last_error = ${attempt.error}, next_attempt_at = ${nextAttemptAt}, delivered_at = ${deliveredAt}
-          where id = ${id}`,
+          update deliveries d set status = t.status, lease_until = null, last_error = t.error,
+            next_attempt_at = t.next_attempt_at, delivered_at = t.delivered_at
+          from unnest(${ids}::uuid[], ${statuses}::text[], ${errors}::text[],
+            ${nexts}::timestamptz[], ${delivered}::timestamptz[])
+            as t(id, status, error, next_attempt_at, delivered_at)
+          where d.id = t.id`,
       );
     });
   }

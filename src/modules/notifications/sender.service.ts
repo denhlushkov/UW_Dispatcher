@@ -5,6 +5,7 @@ import type { Logger } from '../../platform/logger.js';
 import type { Delivery, RetryPolicy } from './domain/delivery.js';
 import { decideAfterAttempt, type SendOutcome } from './domain/retry.js';
 import type {
+  AttemptResult,
   ChannelDirectory,
   ChannelSender,
   DeliveriesRepository,
@@ -52,11 +53,20 @@ export class SenderService {
       channels: new Map(channels.map((c) => [c.id, c])),
       monitors: new Map(monitors.map((m) => [m.id, m])),
     };
-    await Promise.all(batch.map((delivery) => this.deliverOne(delivery, context)));
+    const results = await Promise.all(batch.map((delivery) => this.deliverOne(delivery, context)));
+    // One write for the whole batch instead of one transaction per delivery (the N+1 on writes
+    // found in the Lab 2 audit). A crash before it re-sends at most this batch after the lease,
+    // with the same Idempotency-Key — the at-least-once trade adr/0003 already accepts.
+    await this.deliveries.recordAttempts(results, this.clock.now());
+    for (const { deliveryId, attempt, decision } of results) {
+      const fields = { deliveryId, status: decision.status, error: attempt.error };
+      if (decision.status === 'dead') this.logger.warn(fields, 'delivery is dead');
+      else this.logger.info(fields, `delivery ${decision.status}`);
+    }
     return batch.length;
   }
 
-  private async deliverOne(delivery: Delivery, context: Context): Promise<void> {
+  private async deliverOne(delivery: Delivery, context: Context): Promise<AttemptResult> {
     const startedAt = this.clock.now();
     const t0 = performance.now();
     const outcome = await this.attempt(delivery, context);
@@ -67,9 +77,9 @@ export class SenderService {
       this.policy,
       this.random(),
     );
-    await this.deliveries.recordAttempt(
-      delivery.id,
-      {
+    return {
+      deliveryId: delivery.id,
+      attempt: {
         startedAt,
         durationMs,
         outcome: outcome.kind,
@@ -77,16 +87,7 @@ export class SenderService {
         error: outcome.error,
       },
       decision,
-      this.clock.now(),
-    );
-    const fields = {
-      deliveryId: delivery.id,
-      attempt: delivery.attempts,
-      status: decision.status,
-      error: outcome.error,
     };
-    if (decision.status === 'dead') this.logger.warn(fields, 'delivery is dead');
-    else this.logger.info(fields, `delivery ${decision.status}`);
   }
 
   private attempt(delivery: Delivery, context: Context): Promise<SendOutcome> {

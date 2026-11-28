@@ -11,8 +11,8 @@ import {
   type DeliveryId,
   type DeliveryStatus,
 } from './domain/delivery.js';
-import type { DeliveryDecision } from './domain/retry.js';
-import type { AttemptRecord, DeliveriesRepository, NewDelivery } from './ports.js';
+
+import type { AttemptResult, DeliveriesRepository, NewDelivery } from './ports.js';
 
 type Row = Delivery & { leaseUntil: Date | null };
 
@@ -75,34 +75,31 @@ class MemoryDeliveries implements DeliveriesRepository {
     });
   }
 
-  recordAttempt(
-    id: DeliveryId,
-    attempt: AttemptRecord,
-    decision: DeliveryDecision,
-    now: Date,
-  ): Promise<void> {
+  recordAttempts(results: readonly AttemptResult[], now: Date): Promise<void> {
     return defer(() => {
-      const row = this.rows.get(id);
-      if (!row) return;
-      const attemptNo =
-        Math.max(0, ...this.attempts.filter((a) => a.deliveryId === id).map((a) => a.attemptNo)) +
-        1;
-      this.attempts.push({ ...attempt, deliveryId: id, attemptNo });
-      row.leaseUntil = null;
-      row.lastError = attempt.error;
-      switch (decision.status) {
-        case 'delivered':
-          Object.assign(row, { status: 'delivered', deliveredAt: now, nextAttemptAt: null });
-          break;
-        case 'retry_scheduled':
-          Object.assign(row, {
-            status: 'retry_scheduled',
-            nextAttemptAt: addMs(now, decision.delayMs),
-          });
-          break;
-        case 'dead':
-          Object.assign(row, { status: 'dead', nextAttemptAt: null });
-          break;
+      for (const { deliveryId: id, attempt, decision } of results) {
+        const row = this.rows.get(id);
+        if (!row) continue;
+        const attemptNo =
+          Math.max(0, ...this.attempts.filter((a) => a.deliveryId === id).map((a) => a.attemptNo)) +
+          1;
+        this.attempts.push({ ...attempt, deliveryId: id, attemptNo });
+        row.leaseUntil = null;
+        row.lastError = attempt.error;
+        switch (decision.status) {
+          case 'delivered':
+            Object.assign(row, { status: 'delivered', deliveredAt: now, nextAttemptAt: null });
+            break;
+          case 'retry_scheduled':
+            Object.assign(row, {
+              status: 'retry_scheduled',
+              nextAttemptAt: addMs(now, decision.delayMs),
+            });
+            break;
+          case 'dead':
+            Object.assign(row, { status: 'dead', nextAttemptAt: null });
+            break;
+        }
       }
     });
   }

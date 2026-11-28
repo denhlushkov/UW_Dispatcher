@@ -17,6 +17,13 @@ export interface NewDelivery {
 
 export type AttemptRecord = Omit<DeliveryAttempt, 'deliveryId' | 'attemptNo'>;
 
+/** The outcome of one send and what it means for the delivery. */
+export interface AttemptResult {
+  deliveryId: DeliveryId;
+  attempt: AttemptRecord;
+  decision: DeliveryDecision;
+}
+
 export interface DeliveriesRepository {
   /** `ON CONFLICT (idempotency_key) DO NOTHING`; returns how many were actually created. */
   createMany(rows: readonly NewDelivery[], at: Date): Promise<number>;
@@ -26,13 +33,8 @@ export interface DeliveriesRepository {
    * Concurrent callers never get the same row (`FOR UPDATE SKIP LOCKED`).
    */
   claimDue(now: Date, limit: number, leaseMs: number): Promise<Delivery[]>;
-  /** One transaction: append the attempt, apply the decision. */
-  recordAttempt(
-    id: DeliveryId,
-    attempt: AttemptRecord,
-    decision: DeliveryDecision,
-    now: Date,
-  ): Promise<void>;
+  /** One transaction for a whole batch: append every attempt, apply every decision. */
+  recordAttempts(results: readonly AttemptResult[], now: Date): Promise<void>;
   /** Newest first. */
   list(filter: {
     channelIds: readonly ChannelId[];
