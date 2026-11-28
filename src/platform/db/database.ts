@@ -43,10 +43,11 @@ function isUnavailable(error: unknown): boolean {
   return CONNECTION_CODES.has(code) || /^(08|57P0)/.test(code) || code === '53300';
 }
 
+/** Rows affected or returned: the driver's `count` (an INSERT without RETURNING is `[]`). */
 function rowCount(result: unknown): number | null {
-  if (Array.isArray(result)) return result.length;
   const count = (result as { count?: unknown } | null)?.count;
-  return typeof count === 'number' ? count : null;
+  if (typeof count === 'number') return count;
+  return Array.isArray(result) ? result.length : null;
 }
 
 function sleep(ms: number): Promise<void> {
