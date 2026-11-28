@@ -3,7 +3,7 @@
 | Поле           | Значення                                                                                                                                                                                                                            |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Проєкт         | UW Dispatcher — Uptime & Webhook Dispatcher                                                                                                                                                                                         |
-| Гілка / PR     | `feature/lab2-persistence` → `main` (посилання на PR — в описі PR)                                                                                                                                                                  |
+| Гілка / PR     | `feature/lab2-persistence` → `main`, [PR #2](https://github.com/denhlushkov/UW_Dispatcher/pull/2)                                                                                                                                   |
 | Перевірити все | `npm install && npm run verify` (без інфраструктури); режим БД — §9                                                                                                                                                                 |
 | Ключові файли  | [spec.md](../../spec.md) §3.6, §4.3–4.4, §5–7 · [ADR-0006](../../adr/0006-postgres-with-sql-tagged-templates.md) · [ADR-0007](../../adr/0007-composition-root-and-async-context.md) · [migrations/](../../migrations/0001_init.sql) |
 
