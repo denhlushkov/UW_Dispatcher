@@ -207,6 +207,7 @@ scripts/check-docs.ts    # перевірка стандартів докуме�
 | `domain-is-pure`                     | `domain/` імпортує платформу, npm-пакети, IO або не-доменні файли. | Доменні правила тестуються без моків і детерміновано.                      |
 | `http-framework-only-in-api`         | Fastify поза `api`/`app`.                                          | Worker не тягне HTTP-фреймворк; бізнес-код не знає HTTP.                   |
 | `sql-only-in-repositories`           | Драйвер БД поза `*.repository.ts` і `platform/db`.                 | SQL і транзакції лише в репозиторіях (вимога Лаб 2).                       |
+| `db-only-in-repositories`            | `platform/db` (обгортка з SQL-тегом) поза репозиторіями й `app`.   | Інакше маршрут міг би писати SQL через `Database`, оминувши правило вище.  |
 | `queue-only-in-platform`             | BullMQ/ioredis поза `platform/queue`.                              | Планувальник замінюваний (in-memory для тестів, ADR-0002).                 |
 | `logger-impl-only-in-platform`       | Прямий імпорт `pino` поза `platform/`.                             | Кожен рядок логу проходить через логер з `bpId` (NFR-05).                  |
 
