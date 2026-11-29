@@ -1,0 +1,65 @@
+# CD (lab 4, adr/0008): a commit on main whose CI is green is deployed to staging.
+#
+# Access boundaries: this workflow holds no database credentials and has no network path to the
+# staging database (Render private network only), and it never opens SSH to a machine. It only
+# calls Render's deploy hook; Render builds the image from the Dockerfile and starts it, the
+# container migrates its own schema, and traffic switches once /ready is 200 (blue-green).
+name: cd
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Deploys never overlap and are never cancelled half-way.
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  staging:
+    # Only a push to main with a green CI run; PR runs and red runs never deploy.
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: staging
+      url: ${{ vars.STAGING_URL }}
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha }}
+      STAGING_URL: ${{ vars.STAGING_URL }}
+    steps:
+      - name: Trigger the staging deploy (Render deploy hook)
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          test -n "$HOOK" || { echo "::error::secret RENDER_DEPLOY_HOOK_URL is not set"; exit 1; }
+          test -n "$STAGING_URL" || { echo "::error::variable STAGING_URL is not set"; exit 1; }
+          curl -fsS -X POST "$HOOK" -o /dev/null
+          echo "deploy of $SHA requested"
+
+      - name: Wait until staging serves this commit and is ready
+        run: |
+          last=""
+          for i in $(seq 1 120); do
+            last=$(curl -fsS --max-time 10 "$STAGING_URL/version" | jq -r .sha 2>/dev/null || echo "unreachable")
+            if [ "$last" = "$SHA" ]; then
+              curl -fsS "$STAGING_URL/ready"
+              echo
+              echo "staging serves $SHA"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::staging did not switch to $SHA within 20 minutes (it serves: $last)"
+          exit 1
+
+      - name: Smoke the public API
+        run: |
+          curl -fsS "$STAGING_URL/health"
+          code=$(curl -s -o /dev/null -w '%{http_code}' "$STAGING_URL/v1/monitors")
+          test "$code" = "401" || { echo "::error::expected 401 without an API key, got $code"; exit 1; }
