@@ -47,7 +47,8 @@ export default async function setup(project: TestProject): Promise<() => Promise
   await migrate(db, 'migrations', logger);
   await db.close();
 
-  const queuePrefix = `uwtest-${runId}`;
+  // QUEUE_PREFIX allows 32 characters: base-36 time + pid + project initial.
+  const queuePrefix = `uwt-${Date.now().toString(36)}-${process.pid.toString(36)}-${project.name.slice(0, 1)}`;
   project.provide('databaseUrl', url.toString());
   project.provide('redisUrl', REDIS_URL);
   project.provide('queuePrefix', queuePrefix);
