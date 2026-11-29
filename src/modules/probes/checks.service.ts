@@ -2,7 +2,7 @@ import type { Monitor, MonitorId } from '../catalog/index.js';
 import type { Clock } from '../../platform/clock.js';
 import type { Logger } from '../../platform/logger.js';
 import { ConflictError, ValidationError } from '../../shared/errors.js';
-import { addDays } from '../../shared/time.js';
+import { addDays, addMs } from '../../shared/time.js';
 import type { CheckResult } from './domain/check-result.js';
 import { classify } from './domain/classify.js';
 import { uptimePercent, type CheckStats } from './domain/stats.js';
@@ -12,6 +12,14 @@ import type { CheckResultHandler, ChecksRepository, MonitorSource } from './port
 /** Raw results are kept this long (NFR-04); older periods are answered from rollups. */
 export const RAW_RETENTION_DAYS = 30;
 const MAX_STATS_DAYS = 366;
+
+/**
+ * Ranges are half-open, [from, to). The default end must include a check stamped this very
+ * millisecond, so it is just after now (a frozen-clock test caught the off-by-one).
+ */
+function untilNow(now: Date): Date {
+  return addMs(now, 1);
+}
 
 export interface PeriodStats extends CheckStats {
   from: Date;
@@ -53,7 +61,7 @@ export class ChecksService {
     query: { from?: Date; to?: Date; limit: number },
   ): Promise<CheckResult[]> {
     await this.monitors.requireOwned(monitorId);
-    const to = query.to ?? this.clock.now();
+    const to = query.to ?? untilNow(this.clock.now());
     const from = query.from ?? addDays(to, -1);
     if (from >= to)
       throw new ValidationError('invalid period', [{ path: 'from', message: 'must be before to' }]);
@@ -63,7 +71,7 @@ export class ChecksService {
   async stats(monitorId: MonitorId, query: { from?: Date; to?: Date }): Promise<PeriodStats> {
     await this.monitors.requireOwned(monitorId);
     const now = this.clock.now();
-    const to = query.to ?? now;
+    const to = query.to ?? untilNow(now);
     const from = query.from ?? addDays(to, -1);
     if (from >= to)
       throw new ValidationError('invalid period', [{ path: 'from', message: 'must be before to' }]);

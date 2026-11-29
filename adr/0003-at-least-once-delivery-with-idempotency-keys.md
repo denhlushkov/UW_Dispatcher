@@ -44,7 +44,8 @@ decision-makers: denhlushkov
 3. **Черга з lease.** Відправник захоплює доставки `FOR UPDATE SKIP LOCKED` і ставить
    `lease_until`; процес, що впав, «відпускає» доставку після закінчення lease.
 4. **Ретраї.** 408/429/5xx/мережеві помилки → експоненційний backoff з full jitter
-   (`base 2 с`, `cap 10 хв`, `maxAttempts 8`); інші 4xx — одразу `dead`. Кожна спроба — рядок у
+   (`base 2 с`, `cap 10 хв`, `maxAttempts 14` — ≈ 57 хв стель затримок; виправлено в Лаб 3: 8 спроб
+   давали лише ≈ 4 хв замість задуманої години); інші 4xx — одразу `dead`. Кожна спроба — рядок у
    `delivery_attempts`.
 5. **Ключ отримувачу.** Webhook отримує заголовок `Idempotency-Key` (однаковий для всіх спроб) і
    HMAC-підпис `X-UW-Signature: sha256=…` над `timestamp.body`. Telegram і SMTP не підтримують

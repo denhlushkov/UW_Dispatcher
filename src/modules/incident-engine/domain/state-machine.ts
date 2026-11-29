@@ -13,14 +13,17 @@ export interface Evaluation {
   effect: IncidentEffect | null;
 }
 
+/** UNKNOWN is only the state before the first check: no transition ever leads back to it. */
+type EvaluatedState = Exclude<HealthState, 'UNKNOWN'>;
+
 function nextState(
   current: HealthState,
   outcome: CheckOutcome,
   failures: number,
   successes: number,
   policy: Pick<HealthPolicy, 'failureThreshold' | 'recoveryThreshold'>,
-): HealthState {
-  const failState: HealthState = failures >= policy.failureThreshold ? 'DOWN' : 'DEGRADED';
+): EvaluatedState {
+  const failState: EvaluatedState = failures >= policy.failureThreshold ? 'DOWN' : 'DEGRADED';
   switch (current) {
     case 'UNKNOWN':
     case 'OK':
@@ -42,11 +45,10 @@ function nextState(
  * silent, G3).
  */
 function effectOf(
-  state: HealthState,
+  state: EvaluatedState,
   incident: Pick<Incident, 'severity'> | null,
 ): IncidentEffect | null {
   switch (state) {
-    case 'UNKNOWN':
     case 'OK':
       return incident ? { kind: 'resolved', severity: incident.severity } : null;
     case 'DEGRADED':
