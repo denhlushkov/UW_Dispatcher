@@ -98,7 +98,10 @@ export async function startProcess(env: Env, logger: Logger): Promise<() => Prom
 
   const expectedSchema = container.db ? await latestSchemaVersion(MIGRATIONS_DIR) : null;
   const version: VersionInfo = {
-    sha: env.APP_GIT_SHA ?? env.RENDER_GIT_COMMIT ?? 'unknown',
+    // The image build argument (CI) or Render's runtime variable; the image defaults to unknown.
+    sha:
+      [env.APP_GIT_SHA, env.RENDER_GIT_COMMIT].find((s) => s !== undefined && s !== 'unknown') ??
+      'unknown',
     version: packageVersion(),
     startedAt: new Date().toISOString(),
     role,

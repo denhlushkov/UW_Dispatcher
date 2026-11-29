@@ -50,6 +50,6 @@ trailing commas, LF). Нижче — те, чого Prettier не вирішує
 
 - **Conventional Commits**: `type(scope): опис`. Типи: `feat`, `fix`, `refactor`, `test`, `docs`,
   `chore`, `ci`, `build`, `perf`. Scopes: `api`, `catalog`, `probes`, `incident-engine`,
-  `notifications`, `platform`, `app`, `deps`, `docs`, `ci`, `lab1`…`lab3` (перевіряє commitlint).
+  `notifications`, `platform`, `app`, `deps`, `docs`, `ci`, `lab1`…`lab5` (перевіряє commitlint).
 - Гілки: `feature/labN-короткий-опис`, `fix/…`. Робота — лише через PR у `main`; `main` завжди зелений.
 - Один коміт — одна логічна зміна, що проходить усі перевірки.
