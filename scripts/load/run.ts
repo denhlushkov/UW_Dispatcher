@@ -397,6 +397,8 @@ async function main(): Promise<void> {
       fastLag: ReturnType<typeof summarize>;
       slowLag: ReturnType<typeof summarize>;
       drainS: number;
+      /** The worker during the storm: busy (CPU) or waiting on receivers and the database? */
+      worker: ReturnType<typeof perfOf>;
       delivered: number;
     }[] = [];
     for (let run = 1; run <= Math.min(RUNS, 3); run += 1) {
@@ -416,6 +418,7 @@ async function main(): Promise<void> {
         },
       );
       receiver.receipts.length = 0;
+      const workerFrom = worker.samples.length;
       const t0 = Date.now();
       await inBatches(ids, CONCURRENCY, (id) => c.call('POST', `/v1/monitors/${id}/checks`));
       const deadline = Date.now() + 180_000;
@@ -433,6 +436,7 @@ async function main(): Promise<void> {
         fastLag: lag((p) => p.startsWith('/fast')),
         slowLag: lag((p) => p.startsWith('/slow')),
         drainS,
+        worker: perfOf(worker, workerFrom, worker.samples.length),
         delivered: receiver.receipts.length,
       });
       console.log(
@@ -467,6 +471,9 @@ async function main(): Promise<void> {
     console.log(`| event → receiver p99, s | ${sp((r) => r.lag.p99)} |`);
     console.log(`| fast channel only p95, s | ${sp((r) => r.fastLag.p95)} |`);
     console.log(`| fast channel only p99, s | ${sp((r) => r.fastLag.p99)} |`);
+    console.log(`| worker CPU during the storm, cores | ${sp((r) => r.worker.cpuCores)} |`);
+    console.log(`| worker event-loop utilisation | ${sp((r) => r.worker.elu)} |`);
+    console.log(`| worker RSS, MB | ${sp((r) => r.worker.rssMb)} |`);
   }
 
   console.log(
