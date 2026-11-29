@@ -21,12 +21,12 @@ Email або Webhook з гарантією at-least-once, експоненцій
 
 ## Документація
 
-| Що                   | Де                                                                  |
-| -------------------- | ------------------------------------------------------------------- |
-| Специфікація         | [spec.md](spec.md)                                                  |
-| Архітектурні рішення | [adr/](adr/README.md)                                               |
-| Інженерні стандарти  | [standards/](standards/README.md)                                   |
-| Захист лабораторних  | [Лаб 1](defense/lab1/DEFENSE.md) · [Лаб 2](defense/lab2/DEFENSE.md) |
+| Що                   | Де                                                                                                     |
+| -------------------- | ------------------------------------------------------------------------------------------------------ |
+| Специфікація         | [spec.md](spec.md)                                                                                     |
+| Архітектурні рішення | [adr/](adr/README.md)                                                                                  |
+| Інженерні стандарти  | [standards/](standards/README.md)                                                                      |
+| Захист лабораторних  | [Лаб 1](defense/lab1/DEFENSE.md) · [Лаб 2](defense/lab2/DEFENSE.md) · [Лаб 3](defense/lab3/DEFENSE.md) |
 
 ## Стек
 
@@ -66,21 +66,23 @@ npm run dev:worker     # перевірки, інциденти, розсилк�
 
 ## Команди
 
-| Команда                | Що робить                                                   |
-| ---------------------- | ----------------------------------------------------------- |
-| `npm run verify`       | Увесь конвеєр перевірок (те саме, що pre-push і CI).        |
-| `npm run verify:fast`  | Формат, лінтер, типи, межі модулів, стандарти документації. |
-| `npm run fix`          | Автоформатування + автовиправлення лінтера.                 |
-| `npm test`             | Unit-тести.                                                 |
-| `npm run build`        | Збірка в `dist/`.                                           |
-| `npm run infra:up`     | PostgreSQL + Redis у Docker (`infra:down` — зупинити).      |
-| `npm run db:migrate`   | Застосувати міграції до `DATABASE_URL`.                     |
-| `npm run dev:worker`   | Worker-процес (режим `postgres`).                           |
-| `npm run test:smoke`   | Smoke-тест зібраного артефакту (`dist/`).                   |
-| `npm run deps:check`   | Перевірка меж модулів (dependency-cruiser).                 |
-| `npm run deps:graph`   | Діаграма залежностей модулів у форматі Mermaid.             |
-| `npm run unused:check` | Невикористані файли, експорти й npm-залежності (knip).      |
-| `npm run docs:check`   | Перевірка формату spec і ADR.                               |
+| Команда                 | Що робить                                                                                                           |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `npm run verify`        | Увесь конвеєр перевірок (те саме, що pre-push і CI).                                                                |
+| `npm run verify:fast`   | Формат, лінтер, типи, межі модулів, стандарти документації.                                                         |
+| `npm run fix`           | Автоформатування + автовиправлення лінтера.                                                                         |
+| `npm test`              | Unit-тести.                                                                                                         |
+| `npm run test:all`      | **Усі рівні однією командою** (= `make test`): Docker, свіжа БД, unit + integration + e2e + smoke, пороги покриття. |
+| `npm run test:mutation` | Мутаційне тестування доменних правил (= `make mutation`), звіт `reports/mutation/index.html`.                       |
+| `npm run build`         | Збірка в `dist/`.                                                                                                   |
+| `npm run infra:up`      | PostgreSQL + Redis у Docker (`infra:down` — зупинити).                                                              |
+| `npm run db:migrate`    | Застосувати міграції до `DATABASE_URL`.                                                                             |
+| `npm run dev:worker`    | Worker-процес (режим `postgres`).                                                                                   |
+| `npm run test:smoke`    | Smoke-тест зібраного артефакту (`dist/`).                                                                           |
+| `npm run deps:check`    | Перевірка меж модулів (dependency-cruiser).                                                                         |
+| `npm run deps:graph`    | Діаграма залежностей модулів у форматі Mermaid.                                                                     |
+| `npm run unused:check`  | Невикористані файли, експорти й npm-залежності (knip).                                                              |
+| `npm run docs:check`    | Перевірка формату spec і ADR.                                                                                       |
 
 Перелік перевірок і де вони запускаються — [standards/checks.md](standards/checks.md).
 
@@ -98,7 +100,7 @@ standards/      # інженерні стандарти курсу
 defense/        # матеріали захисту лабораторних
 scripts/        # перевірка стандартів документації
 migrations/     # схема БД (SQL)
-test/           # smoke (далі — integration, e2e)
+test/           # integration · e2e · smoke · support (глобальне налаштування тестової БД)
 ```
 
 ## Процес

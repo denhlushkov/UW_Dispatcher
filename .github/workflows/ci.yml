@@ -37,3 +37,53 @@ jobs:
 
       - name: Audit dependencies (CHK-11)
         run: npm audit --audit-level=high
+
+  # Lab 3: the one-command run — PostgreSQL + Redis in Docker, fresh database per run,
+  # unit + integration + e2e + smoke with coverage thresholds.
+  test-all:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: All test levels (npm run test:all = make test)
+        run: npm run test:all
+
+      - name: Test and coverage reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: reports/
+
+  mutation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Mutation testing (npm run test:mutation = make mutation)
+        run: npm run test:mutation
+
+      - name: Mutation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutation-report
+          path: reports/mutation/

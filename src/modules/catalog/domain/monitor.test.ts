@@ -15,8 +15,11 @@ const valid: MonitorSettings = {
   policy: { degradedLatencyMs: 2000, failureThreshold: 3, recoveryThreshold: 2 },
 };
 
+/** Paths of the issues; every issue must also explain itself (API clients show the message). */
 function paths(settings: MonitorSettings): string[] {
-  return monitorSettingsIssues(settings).map((issue) => issue.path);
+  const issues = monitorSettingsIssues(settings);
+  for (const issue of issues) expect(issue.message, issue.path).toMatch(/[a-z]{3}/);
+  return issues.map((issue) => issue.path);
 }
 
 function withTarget(target: Partial<MonitorSettings['target']>): MonitorSettings {
@@ -36,6 +39,7 @@ describe('monitorSettingsIssues', () => {
   it.each([
     ['', ['name']],
     ['   ', ['name']],
+    ['x', []], // 1 character is the minimum, not below it (mutation survivor)
     ['x'.repeat(100), []],
     ['x'.repeat(101), ['name']],
   ])('name %j', (name, expected) => {
@@ -83,6 +87,7 @@ describe('monitorSettingsIssues', () => {
     [[99], ['expectedStatus']],
     [[100, 599], []],
     [[600], ['expectedStatus']],
+    [[200, 600], ['expectedStatus']], // one bad code among good ones (mutation survivor: some -> every)
     [Array.from({ length: 20 }, (_, i) => 200 + i), []],
     [Array.from({ length: 21 }, (_, i) => 200 + i), ['expectedStatus']],
   ])('expectedStatus %j', (expectedStatus, expected) => {
@@ -116,16 +121,24 @@ describe('alert channel rules', () => {
   it.each([
     [{ kind: 'telegram', chatId: '-1001234567890' }, []],
     [{ kind: 'telegram', chatId: '@ops_alerts' }, []],
+    [{ kind: 'telegram', chatId: '12345' }, []], // positive ids are valid too (survivor: -? -> -)
+    [{ kind: 'telegram', chatId: 'x12345' }, ['config.chatId']], // anchors (survivor: ^ removed)
+    [{ kind: 'telegram', chatId: '12345x' }, ['config.chatId']], // anchors (survivor: $ removed)
     [{ kind: 'telegram', chatId: 'ops' }, ['config.chatId']],
     [{ kind: 'email', to: 'ops@example.com' }, []],
     [{ kind: 'email', to: 'ops@' }, ['config.to']],
+    [{ kind: 'email', to: 'bad ops@example.com' }, ['config.to']], // anchors (survivors)
+    [{ kind: 'email', to: 'ops@example.com bad' }, ['config.to']],
+    [{ kind: 'webhook', url: 'http://hooks.example.com/x', signingSecret: 'x'.repeat(16) }, []], // plain http is allowed
     [{ kind: 'webhook', url: 'https://hooks.example.com/x', signingSecret: 'x'.repeat(16) }, []],
     [
       { kind: 'webhook', url: 'ftp://hooks.example.com', signingSecret: 'x'.repeat(15) },
       ['config.url', 'config.signingSecret'],
     ],
   ] as const)('%j', (config, expected) => {
-    expect(channelConfigIssues(config).map((issue) => issue.path)).toEqual(expected);
+    const issues = channelConfigIssues(config);
+    for (const issue of issues) expect(issue.message, issue.path).toMatch(/[a-z]{3}/);
+    expect(issues.map((issue) => issue.path)).toEqual(expected);
   });
 
   it('never exposes the webhook signing secret (NFR-07)', () => {

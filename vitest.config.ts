@@ -52,6 +52,22 @@ export default defineConfig({
       exclude: ['src/**/*.test.ts', 'src/app/*.main.ts'],
       reporter: ['text-summary', 'html', 'json-summary'],
       reportsDirectory: 'reports/coverage',
+      // Branch coverage of the critical logic is enforced, not just reported (standards/checks.md).
+      thresholds: {
+        // The module covered completely (Lab 3): the OK -> DEGRADED -> DOWN state machine.
+        'src/modules/incident-engine/domain/**': {
+          statements: 100,
+          branches: 100,
+          functions: 100,
+          lines: 100,
+        },
+        // Every domain rule: classification, backoff, validation, statistics.
+        'src/modules/*/domain/**': { branches: 95, lines: 100 },
+        // Business operations and access checks.
+        'src/modules/*/*.service.ts': { branches: 80, lines: 90 },
+        statements: 80,
+        branches: 70,
+      },
     },
   },
 });

@@ -11,7 +11,7 @@ export interface FakeTarget {
   close(): Promise<void>;
 }
 
-export interface ReceivedWebhook {
+interface ReceivedWebhook {
   headers: IncomingHttpHeaders;
   body: string;
   /** The receiver's own verification of X-UW-Signature, as a real consumer would do it. */
@@ -56,11 +56,7 @@ export async function fakeTarget(): Promise<FakeTarget> {
   return Object.assign(target, { url: `${url}/health`, close: closer(server) });
 }
 
-export function verifySignature(
-  secret: string,
-  headers: IncomingHttpHeaders,
-  body: string,
-): boolean {
+function verifySignature(secret: string, headers: IncomingHttpHeaders, body: string): boolean {
   const timestamp = headers['x-uw-timestamp'];
   const signature = headers['x-uw-signature'];
   if (typeof timestamp !== 'string' || typeof signature !== 'string') return false;
