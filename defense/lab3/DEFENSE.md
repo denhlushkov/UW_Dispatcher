@@ -3,7 +3,7 @@
 | Поле                      | Значення                                                                                                                                        |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | Проєкт                    | UW Dispatcher — Uptime & Webhook Dispatcher                                                                                                     |
-| Гілка / PR                | `feature/lab3-testing` (на основі `feature/lab2-persistence`; посилання на PR — в описі PR)                                                     |
+| Гілка / PR                | `feature/lab3-testing` (на основі `feature/lab2-persistence`), [PR #3](https://github.com/denhlushkov/UW_Dispatcher/pull/3)                     |
 | Усі тести однією командою | `make test` = `npm run test:all` (потрібен лише запущений Docker)                                                                               |
 | Мутаційне тестування      | `make mutation` = `npm run test:mutation` → `reports/mutation/index.html`                                                                       |
 | Ключові файли             | [vitest.config.ts](../../vitest.config.ts) · [stryker.config.mjs](../../stryker.config.mjs) · [test/](../../test/) · [Makefile](../../Makefile) |
@@ -105,7 +105,9 @@ make test          # або npm run test:all — там, де немає make (W
 5. Teardown: бази й ключі Redis видалено.
 
 CI має два нові джоби: `test-all` (той самий `npm run test:all` на ubuntu з Docker) і `mutation`.
-Обидва вивантажують звіти як артефакти.
+Обидва вивантажують звіти як артефакти. **Відтворюваність підтверджено на чистій машині:** у PR #3
+джоб `test-all` пройшов за 37 с з тими самими 19 файлами, 249 тестами й покриттям гілок 79,34 %,
+а `mutation` за 2 хв 55 с дав ту саму оцінку 99,21 %.
 
 ## 7. Покриття
 
