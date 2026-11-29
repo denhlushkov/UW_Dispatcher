@@ -20,3 +20,5 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   }
   return parsed.data;
 }
+
+export const defaultTimeoutMs: number = 'five seconds';
