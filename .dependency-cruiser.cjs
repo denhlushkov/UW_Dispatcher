@@ -153,6 +153,14 @@ module.exports = {
       to: { path: '^node_modules/(postgres|pg|kysely|drizzle-orm)/' },
     },
     {
+      name: 'db-only-in-repositories',
+      severity: 'error',
+      comment:
+        'The Database wrapper hands out the SQL tag: only repositories and the composition root may hold it.',
+      from: { pathNot: ['\\.repository\\.ts$', '^src/platform/db/', '^src/app/'] },
+      to: { path: '^src/platform/db/' },
+    },
+    {
       name: 'queue-only-in-platform',
       severity: 'error',
       comment: 'BullMQ/Redis are hidden behind platform/queue ports (adr/0002).',

@@ -1,0 +1,39 @@
+# Local infrastructure (adr/0006): isolated ports on loopback only — never 5432-5434 — and a
+# project name, so it never collides with another PostgreSQL/Redis on this machine.
+# Databases per run/branch are created inside this server (see scripts/db.ts).
+name: uw-dispatcher
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: uw
+      POSTGRES_PASSWORD: uw
+      POSTGRES_DB: uw_dev
+    ports:
+      - '127.0.0.1:${UW_PG_PORT:-55432}:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U uw -d uw_dev']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    # adr/0002: jobs must survive a restart and must never be evicted.
+    command: ['redis-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction']
+    ports:
+      - '127.0.0.1:${UW_REDIS_PORT:-56379}:6379'
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:
+  redisdata:

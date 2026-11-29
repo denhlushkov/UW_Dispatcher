@@ -1,15 +1,53 @@
 import { z } from 'zod';
 
+const ms = (fallback: number): z.ZodDefault<z.ZodCoercedNumber> =>
+  z.coerce.number().int().positive().default(fallback);
+
 /**
  * Process configuration. Parsed once at startup: an invalid environment must crash
  * the process before it accepts traffic (fail fast), never at the first request.
  */
-const EnvSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
-  HTTP_HOST: z.string().min(1).default('127.0.0.1'),
-  HTTP_PORT: z.coerce.number().int().min(0).max(65_535).default(3000),
-});
+const EnvSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    LOG_LEVEL: z
+      .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
+      .default('info'),
+    HTTP_HOST: z.string().min(1).default('127.0.0.1'),
+    HTTP_PORT: z.coerce.number().int().min(0).max(65_535).default(3000),
+    /** memory: prototype on static in-memory data; postgres: PostgreSQL + BullMQ/Redis. */
+    STORAGE: z.enum(['memory', 'postgres']).default('memory'),
+    DATABASE_URL: z.url().optional(),
+    DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+    REDIS_URL: z.url().optional(),
+    QUEUE_PREFIX: z
+      .string()
+      .regex(/^[a-z0-9:_-]{1,32}$/)
+      .default('uw'),
+    /** Static demo data, memory mode only (prototype). */
+    SEED_DEMO_DATA: z.stringbool().default(true),
+
+    PROBE_CONCURRENCY: z.coerce.number().int().min(1).max(500).default(20),
+    OUTBOX_POLL_MS: ms(2000),
+    DELIVERY_POLL_MS: ms(2000),
+    RECONCILE_EVERY_MS: ms(60_000),
+    RETRY_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(8),
+    RETRY_BASE_DELAY_MS: ms(2000),
+    RETRY_MAX_DELAY_MS: ms(600_000),
+
+    TELEGRAM_BOT_TOKEN: z.string().min(1).optional(),
+    TELEGRAM_API_URL: z.url().default('https://api.telegram.org'),
+    EMAIL_API_URL: z.url().optional(),
+    EMAIL_API_TOKEN: z.string().min(1).optional(),
+    EMAIL_FROM: z.email().default('alerts@uw-dispatcher.local'),
+  })
+  .superRefine((env, ctx) => {
+    if (env.STORAGE !== 'postgres') return;
+    for (const key of ['DATABASE_URL', 'REDIS_URL'] as const) {
+      if (env[key] === undefined)
+        ctx.addIssue({ code: 'custom', path: [key], message: 'required when STORAGE=postgres' });
+    }
+  });
 
 export type Env = z.infer<typeof EnvSchema>;
 

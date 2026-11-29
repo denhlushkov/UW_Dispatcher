@@ -5,8 +5,9 @@ interface HealthResponse {
   uptimeSeconds: number;
 }
 
+/** Liveness probe: answers as long as the process serves HTTP. */
 export function registerHealthRoutes(app: FastifyInstance): void {
-  app.get('/health', (): HealthResponse => ({
+  app.get('/health', { config: { public: true } }, (): HealthResponse => ({
     status: 'ok',
     uptimeSeconds: Math.round(process.uptime()),
   }));

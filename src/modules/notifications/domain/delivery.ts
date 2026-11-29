@@ -24,11 +24,29 @@ export interface Delivery {
   /** Deterministic `${incidentEventId}:${channelId}`; identical across retries. */
   idempotencyKey: string;
   status: DeliveryStatus;
+  /** Attempts since creation or the last manual retry; compared with `maxAttempts`. */
   attempts: number;
   nextAttemptAt: Date | null;
   lastError: string | null;
   createdAt: Date;
   deliveredAt: Date | null;
+}
+
+export function idempotencyKeyOf(incidentEventId: IncidentEventId, channelId: ChannelId): string {
+  return `${incidentEventId}:${channelId}`;
+}
+
+export type AttemptOutcome = 'success' | 'retryable' | 'fatal';
+
+/** Append-only journal row. `attemptNo` is monotonic across manual retries (SC-05). */
+export interface DeliveryAttempt {
+  deliveryId: DeliveryId;
+  attemptNo: number;
+  startedAt: Date;
+  durationMs: number;
+  outcome: AttemptOutcome;
+  responseStatus: number | null;
+  error: string | null;
 }
 
 /** Exponential backoff with full jitter, capped; exhausted attempts => `dead`. */
@@ -37,3 +55,10 @@ export interface RetryPolicy {
   baseDelayMs: number;
   maxDelayMs: number;
 }
+
+/** spec SC-05: 2 s base, 10 min cap, 8 attempts (about one hour in total). */
+export const DEFAULT_RETRY_POLICY: RetryPolicy = {
+  maxAttempts: 8,
+  baseDelayMs: 2_000,
+  maxDelayMs: 600_000,
+};
