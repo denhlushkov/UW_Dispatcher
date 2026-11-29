@@ -1,4 +1,5 @@
 import type { AlertChannel } from '../../catalog/index.js';
+import type { OutboundFetch } from '../../../platform/net/outbound-http.js';
 import { renderText, type AlertMessage } from '../domain/message.js';
 import type { SendOutcome } from '../domain/retry.js';
 import type { ChannelSender } from '../ports.js';
@@ -12,7 +13,10 @@ export interface TelegramConfig {
 
 /** Bot API `sendMessage`. Telegram has no idempotency header: duplicates are possible (adr/0003). */
 export class TelegramSender implements ChannelSender {
-  constructor(private readonly config: TelegramConfig) {}
+  constructor(
+    private readonly config: TelegramConfig,
+    private readonly fetch: OutboundFetch,
+  ) {}
 
   send(message: AlertMessage, channel: AlertChannel): Promise<SendOutcome> {
     if (channel.config.kind !== 'telegram')
@@ -23,6 +27,11 @@ export class TelegramSender implements ChannelSender {
       text: renderText(message).text,
       disable_web_page_preview: true,
     });
-    return postJson(`${this.config.apiUrl}/bot${this.config.botToken}/sendMessage`, body, {});
+    return postJson(
+      this.fetch,
+      `${this.config.apiUrl}/bot${this.config.botToken}/sendMessage`,
+      body,
+      {},
+    );
   }
 }

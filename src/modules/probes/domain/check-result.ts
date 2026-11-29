@@ -15,6 +15,8 @@ export const PROBE_ERROR_CODES = [
   'CONNECTION',
   'TLS',
   'UNEXPECTED_STATUS',
+  /** The target resolves to a non-public address: refused by the SSRF guard (lab 4). */
+  'BLOCKED',
 ] as const;
 export type ProbeErrorCode = (typeof PROBE_ERROR_CODES)[number];
 

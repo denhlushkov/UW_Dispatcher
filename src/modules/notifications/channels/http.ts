@@ -1,3 +1,4 @@
+import { isBlockedTarget, type OutboundFetch } from '../../../platform/net/outbound-http.js';
 import { classifyHttpStatus, type SendOutcome } from '../domain/retry.js';
 
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -13,8 +14,10 @@ function describe(error: unknown): string {
 /**
  * POST JSON and translate the result into a SendOutcome. A network error is `retryable`: the
  * receiver may be briefly unreachable, and the idempotency key makes a repeat harmless.
+ * A target refused by the SSRF guard is `fatal`: retrying cannot make the address public.
  */
 export async function postJson(
+  fetch: OutboundFetch,
   url: string,
   body: string,
   headers: Readonly<Record<string, string>>,
@@ -26,7 +29,7 @@ export async function postJson(
       body,
       headers: {
         'content-type': 'application/json',
-        'user-agent': 'uw-dispatcher/0.2',
+        'user-agent': 'uw-dispatcher/0.3',
         ...headers,
       },
       redirect: 'manual',
@@ -40,6 +43,9 @@ export async function postJson(
       error: kind === 'success' ? null : `HTTP ${response.status}`,
     };
   } catch (error) {
+    if (isBlockedTarget(error)) {
+      return { kind: 'fatal', status: null, error: 'target address is not allowed' };
+    }
     return { kind: 'retryable', status: null, error: describe(error) };
   }
 }

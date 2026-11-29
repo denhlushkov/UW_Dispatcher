@@ -21,12 +21,12 @@ Email або Webhook з гарантією at-least-once, експоненцій
 
 ## Документація
 
-| Що                   | Де                                                                                                     |
-| -------------------- | ------------------------------------------------------------------------------------------------------ |
-| Специфікація         | [spec.md](spec.md)                                                                                     |
-| Архітектурні рішення | [adr/](adr/README.md)                                                                                  |
-| Інженерні стандарти  | [standards/](standards/README.md)                                                                      |
-| Захист лабораторних  | [Лаб 1](defense/lab1/DEFENSE.md) · [Лаб 2](defense/lab2/DEFENSE.md) · [Лаб 3](defense/lab3/DEFENSE.md) |
+| Що                   | Де                                                                                                                                        |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Специфікація         | [spec.md](spec.md)                                                                                                                        |
+| Архітектурні рішення | [adr/](adr/README.md)                                                                                                                     |
+| Інженерні стандарти  | [standards/](standards/README.md)                                                                                                         |
+| Захист лабораторних  | [Лаб 1](defense/lab1/DEFENSE.md) · [Лаб 2](defense/lab2/DEFENSE.md) · [Лаб 3](defense/lab3/DEFENSE.md) · [Лаб 4](defense/lab4/DEFENSE.md) |
 
 ## Стек
 
@@ -62,6 +62,18 @@ npm run infra:up       # docker compose up -d --wait
 npm run db:migrate     # migrations/*.sql
 npm run dev:api        # HTTP API
 npm run dev:worker     # перевірки, інциденти, розсилка, доставки, обслуговування партицій
+```
+
+## Staging і доставка
+
+Кожен коміт у `main` із зеленим CI автоматично розгортається на staging (Render, [render.yaml](render.yaml)):
+`cd` викликає deploy hook, контейнер мігрує схему на старті, трафік перемикається після `/ready` = 200,
+а `cd` чекає, доки `/version` поверне SHA коміту. Деталі — [spec §3.7](spec.md#37-збірка-ci-та-доставка),
+[ADR-0008](adr/0008-ci-cd-github-actions-and-render.md), [ADR-0009](adr/0009-zero-downtime-migrations.md).
+
+```bash
+docker build --build-arg GIT_SHA=$(git rev-parse HEAD) -t uw-dispatcher .   # той самий образ, що на staging
+curl https://<staging>/version                                              # який коміт задеплоєно
 ```
 
 ## Команди

@@ -87,3 +87,58 @@ jobs:
         with:
           name: mutation-report
           path: reports/mutation/
+
+  # Lab 4: the deployable artefact. Builds the image and starts it the way staging does —
+  # schema migrations at container start, then /ready — against throwaway service containers
+  # on the runner (never the staging or production database).
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: uw
+          POSTGRES_PASSWORD: uw
+          POSTGRES_DB: uw_ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U uw -d uw_ci" --health-interval 2s --health-timeout 3s --health-retries 30
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 3s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the image
+        run: docker build --build-arg GIT_SHA=${{ github.sha }} -t uw-dispatcher:ci .
+
+      - name: Start it like staging (migrations at container start)
+        run: |
+          docker run -d --name app --network host \
+            -e STORAGE=postgres -e PROCESS_ROLE=all -e QUEUE_PREFIX=uw-ci \
+            -e DATABASE_URL=postgres://uw:uw@127.0.0.1:5432/uw_ci -e REDIS_URL=redis://127.0.0.1:6379 \
+            uw-dispatcher:ci
+
+      - name: Ready, and serving this commit
+        run: |
+          for i in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:3000/ready && break
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:3000/ready
+          test "$(curl -fsS http://127.0.0.1:3000/version | jq -r .sha)" = "${{ github.sha }}"
+          docker logs app 2>&1 | grep -q '"msg":"schema migration applied"'
+
+      - name: A restart migrates nothing and is ready again (idempotent start)
+        run: |
+          docker restart app
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3000/ready && break; sleep 1; done
+          curl -fsS http://127.0.0.1:3000/ready
+          docker logs app 2>&1 | grep -q '"msg":"schema is up to date"'
+
+      - name: Container logs
+        if: always()
+        run: docker logs app

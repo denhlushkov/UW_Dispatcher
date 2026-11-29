@@ -11,6 +11,7 @@ const SYSTEM_JOBS = [
   'deliver-due',
   'reconcile-schedules',
   'partitions-maintenance',
+  'post-deploy-migrations',
 ] as const;
 type SystemJob = (typeof SYSTEM_JOBS)[number];
 
@@ -25,6 +26,8 @@ function isSystemJob(name: string): name is SystemJob {
 export async function startBackgroundJobs(
   { scheduler, workers }: Container,
   env: Env,
+  /** Index builds and data backfills (adr/0009); null when there is no database. */
+  postDeploy: (() => Promise<void>) | null,
 ): Promise<void> {
   scheduler.process(PROBE_QUEUE, env.PROBE_CONCURRENCY, async (job: JobRun) => {
     if (job.name !== CHECK_JOB || typeof job.data['monitorId'] !== 'string') {
@@ -49,6 +52,10 @@ export async function startBackgroundJobs(
       case 'partitions-maintenance':
         await workers.maintenance.run();
         return;
+      case 'post-deploy-migrations':
+        // Long-running and idempotent: never part of the start, so readiness never waits for it.
+        await postDeploy?.();
+        return;
     }
   });
 
@@ -57,6 +64,8 @@ export async function startBackgroundJobs(
     'deliver-due': env.DELIVERY_POLL_MS,
     'reconcile-schedules': env.RECONCILE_EVERY_MS,
     'partitions-maintenance': 86_400_000,
+    // First tick right after start (BullMQ), then a retry every 10 minutes if a build failed.
+    'post-deploy-migrations': 600_000,
   };
   for (const name of SYSTEM_JOBS) {
     await scheduler.upsertSchedule(SYSTEM_QUEUE, name, every[name], { name, data: {} });

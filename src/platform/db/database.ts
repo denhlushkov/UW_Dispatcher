@@ -103,6 +103,19 @@ export class Database implements Queryable {
     }
   }
 
+  /**
+   * A dedicated connection for work that must not run inside a transaction and needs
+   * session state: `CREATE INDEX CONCURRENTLY`, session advisory locks, `SET statement_timeout`.
+   */
+  async session<T>(name: string, run: (session: Queryable) => Promise<T>): Promise<T> {
+    const reserved = await this.execute(`${name}.reserve`, () => this.sql.reserve());
+    try {
+      return await run(new Transaction(reserved, this.logger, name));
+    } finally {
+      reserved.release();
+    }
+  }
+
   close(): Promise<void> {
     return this.sql.end({ timeout: 5 });
   }
@@ -128,10 +141,10 @@ export class Database implements Queryable {
   }
 }
 
-/** Statements inside one transaction; each one is logged under `<transaction>.<statement>`. */
+/** Statements inside one transaction or session; each is logged as `<scope>.<statement>`. */
 class Transaction implements Queryable {
   constructor(
-    private readonly sql: postgres.TransactionSql,
+    private readonly sql: postgres.TransactionSql | postgres.ReservedSql,
     private readonly logger: Logger,
     private readonly name: string,
   ) {}

@@ -35,6 +35,8 @@ export interface Scheduler {
   listSchedules(queue: string): Promise<ScheduleInfo[]>;
   /** Starts consuming `queue`. Each run gets its own business-process context. */
   process(queue: string, concurrency: number, handler: JobHandler): void;
+  /** Cheap liveness check of the backing store, for readiness reports. */
+  ping(): Promise<void>;
   close(): Promise<void>;
 }
 

@@ -33,6 +33,7 @@ let receiverUrl = '';
 let app: FastifyInstance;
 let container: Container;
 let auth: { authorization: string };
+let notReady = false;
 
 function listen(server: Server): Promise<string> {
   return new Promise((resolve) => {
@@ -58,7 +59,22 @@ beforeAll(async () => {
   const env = loadEnv({ NODE_ENV: 'test', LOG_LEVEL: 'debug' });
   const logger = createLogger(env, sink);
   container = await createContainer(env, logger, 'api');
-  app = buildServer({ logger, services: container.services, idempotency: container.idempotency });
+  app = buildServer({
+    logger,
+    services: container.services,
+    idempotency: container.idempotency,
+    health: {
+      version: {
+        sha: 'test-sha',
+        version: '0.0.0',
+        startedAt: 'now',
+        role: 'api',
+        storage: 'memory',
+      },
+      readiness: () =>
+        Promise.resolve({ ready: !notReady, checks: { database: notReady ? 'down' : 'ok' } }),
+    },
+  });
   await app.ready();
 });
 
@@ -67,6 +83,23 @@ afterAll(async () => {
   await container.close();
   target.close();
   receiver.close();
+});
+
+describe('deployment endpoints (lab 4)', () => {
+  it('/version reports the deployed commit without authentication', async () => {
+    const response = await app.inject({ method: 'GET', url: '/version' });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({ sha: 'test-sha', role: 'api' });
+  });
+
+  it('/ready is 200 when ready and 503 otherwise, so a not-ready instance gets no traffic', async () => {
+    expect((await app.inject({ method: 'GET', url: '/ready' })).statusCode).toBe(200);
+    notReady = true;
+    const response = await app.inject({ method: 'GET', url: '/ready' });
+    notReady = false;
+    expect(response.statusCode).toBe(503);
+    expect(response.json()).toMatchObject({ status: 'not ready', checks: { database: 'down' } });
+  });
 });
 
 describe('prototype scenarios over HTTP (memory storage)', () => {

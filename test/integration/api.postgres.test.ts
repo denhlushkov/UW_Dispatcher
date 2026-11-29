@@ -44,6 +44,10 @@ beforeAll(async () => {
     logger: createLogger(env),
     services: container.services,
     idempotency: container.idempotency,
+    health: {
+      version: { sha: 'it', version: '0.0.0', startedAt: 'now', role: 'api', storage: 'postgres' },
+      readiness: () => Promise.resolve({ ready: true, checks: {} }),
+    },
   });
   cleanups.push(() => app.close());
   await app.ready();

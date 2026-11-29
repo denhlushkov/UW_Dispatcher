@@ -29,7 +29,7 @@ import {
   ChecksService,
   createMemoryTimeSeries,
   createPgTimeSeries,
-  httpProbe,
+  createHttpProbe,
   MaintenanceService,
   ProbeScheduleService,
   type ChecksRepository,
@@ -37,6 +37,7 @@ import {
 } from '../modules/probes/index.js';
 import { systemClock } from '../platform/clock.js';
 import { Database } from '../platform/db/database.js';
+import { createOutboundFetch } from '../platform/net/outbound-http.js';
 import type { Env } from '../platform/env.js';
 import { PgIdempotencyStore } from '../platform/idempotency/idempotency.repository.js';
 import { MemoryIdempotencyStore } from '../platform/idempotency/memory-store.js';
@@ -128,6 +129,10 @@ export async function createContainer(
 ): Promise<Container> {
   const clock = systemClock;
   const adapters = await createAdapters(env, logger, role);
+  // SSRF guard: deployed environments never call private networks on a user's behalf.
+  const outbound = createOutboundFetch({
+    allowPrivateNetworks: env.OUTBOUND_ALLOW_PRIVATE ?? env.NODE_ENV !== 'production',
+  });
   const { scheduler, catalog } = adapters;
 
   // MonitorChanged fans out to two consumers that themselves depend on MonitorsService;
@@ -156,7 +161,7 @@ export async function createContainer(
   const checks = new ChecksService(
     monitors,
     adapters.timeSeries.checks,
-    httpProbe,
+    createHttpProbe(outbound),
     (result, monitor) => incidents.handleCheckResult(result, monitor),
     clock,
     logger,
@@ -167,16 +172,22 @@ export async function createContainer(
     maxDelayMs: env.RETRY_MAX_DELAY_MS,
   };
   const senders = {
-    webhook: new WebhookSender(clock),
-    telegram: new TelegramSender({
-      botToken: env.TELEGRAM_BOT_TOKEN,
-      apiUrl: env.TELEGRAM_API_URL,
-    }),
-    email: new EmailSender({
-      apiUrl: env.EMAIL_API_URL,
-      apiToken: env.EMAIL_API_TOKEN,
-      from: env.EMAIL_FROM,
-    }),
+    webhook: new WebhookSender(clock, outbound),
+    telegram: new TelegramSender(
+      {
+        botToken: env.TELEGRAM_BOT_TOKEN,
+        apiUrl: env.TELEGRAM_API_URL,
+      },
+      outbound,
+    ),
+    email: new EmailSender(
+      {
+        apiUrl: env.EMAIL_API_URL,
+        apiToken: env.EMAIL_API_TOKEN,
+        from: env.EMAIL_FROM,
+      },
+      outbound,
+    ),
   };
 
   return {
