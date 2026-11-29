@@ -14,3 +14,5 @@
 | 0007 | [Composition root для ресурсів, AsyncLocalStorage для bpId і користувача](0007-composition-root-and-async-context.md)           | accepted | 2026-11-29 |
 | 0008 | [CI/CD: GitHub Actions з обов'язковими статусами, staging на Render через deploy hook](0008-ci-cd-github-actions-and-render.md) | accepted | 2026-11-29 |
 | 0009 | [Міграції без простою: схема на старті, індекси й дані у фоні, seed окремо](0009-zero-downtime-migrations.md)                   | accepted | 2026-11-29 |
+| 0010 | [Межа модуля: конвеєр доставки — workspace-бібліотека `@uw/delivery-engine`](0010-delivery-engine-as-workspace-library.md)      | accepted | 2026-11-29 |
+| 0011 | [Контракт `@uw/delivery-engine`: фабрика з портами-інтерфейсами, `prepare` на пакет](0011-delivery-engine-ports-and-di.md)      | accepted | 2026-11-29 |

@@ -8,7 +8,14 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['dist/', 'coverage/', 'reports/', '.stryker-tmp/', 'node_modules/'],
+    ignores: [
+      'dist/',
+      'packages/*/dist/',
+      'coverage/',
+      'reports/',
+      '.stryker-tmp/',
+      'node_modules/',
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.strictTypeChecked,

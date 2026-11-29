@@ -12,6 +12,7 @@ import {
 } from '../platform/db/migrate.js';
 import type { Env } from '../platform/env.js';
 import type { Logger } from '../platform/logger.js';
+import { startPerfSampler } from '../platform/perf.js';
 import { createContainer, type Container } from './container.js';
 import { seedDemoData } from './demo-data.js';
 import { startBackgroundJobs } from './jobs.js';
@@ -64,6 +65,8 @@ async function readiness(container: Container, expectedSchema: string | null): P
  */
 export async function startProcess(env: Env, logger: Logger): Promise<() => Promise<void>> {
   const role = env.PROCESS_ROLE;
+  const stopSampler =
+    env.PERF_SAMPLE_MS === undefined ? null : startPerfSampler(logger, env.PERF_SAMPLE_MS);
   if (env.STORAGE === 'postgres' && env.MIGRATE_ON_START) {
     if (env.DATABASE_URL === undefined) throw new Error('DATABASE_URL is required');
     const db = await Database.connect(env.DATABASE_URL, 1, logger);
@@ -94,7 +97,12 @@ export async function startProcess(env: Env, logger: Logger): Promise<() => Prom
     logger.info({ role, probeConcurrency: env.PROBE_CONCURRENCY }, 'background jobs started');
   }
 
-  if (role === 'worker') return () => container.close();
+  if (role === 'worker') {
+    return async () => {
+      stopSampler?.();
+      await container.close();
+    };
+  }
 
   const expectedSchema = container.db ? await latestSchemaVersion(MIGRATIONS_DIR) : null;
   const version: VersionInfo = {
@@ -115,6 +123,7 @@ export async function startProcess(env: Env, logger: Logger): Promise<() => Prom
   });
   await app.listen({ host: env.HTTP_HOST, port: env.HTTP_PORT });
   return async () => {
+    stopSampler?.();
     await app.close();
     await container.close();
   };

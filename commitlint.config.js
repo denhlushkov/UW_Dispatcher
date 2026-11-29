@@ -11,6 +11,8 @@ export default {
         'probes',
         'incident-engine',
         'notifications',
+        'delivery-engine',
+        'load',
         'platform',
         'app',
         'deps',

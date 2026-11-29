@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_RETRY_POLICY } from './delivery.js';
-import { backoffDelayMs, classifyHttpStatus, decideAfterAttempt } from './retry.js';
+import {
+  backoffDelayMs,
+  classifyHttpStatus,
+  decideAfterAttempt,
+  DEFAULT_RETRY_POLICY,
+} from './policy.js';
 
 /** FR-08, spec SC-05 and §7: which responses are retried, how long to wait, when to give up. */
 describe('classifyHttpStatus', () => {

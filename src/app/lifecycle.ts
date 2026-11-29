@@ -28,6 +28,13 @@ export async function runProcess(
   };
   process.once('SIGINT', shutdown);
   process.once('SIGTERM', shutdown);
+  // A parent with an IPC channel (the load harness) can ask for the same graceful shutdown;
+  // on Windows a "signal" from kill() terminates abruptly, before V8 writes its CPU profile.
+  if (process.send) {
+    process.on('message', (message) => {
+      if (message === 'shutdown') shutdown('SIGTERM');
+    });
+  }
 }
 
 /** Last resort for errors before (or without) a logger, e.g. invalid env or unreachable DB. */

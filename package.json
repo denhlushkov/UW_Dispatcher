@@ -8,13 +8,16 @@
   "engines": {
     "node": ">=24.0.0"
   },
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
-    "dev:api": "tsx watch --env-file-if-exists=.env src/app/api.main.ts | pino-pretty",
-    "dev:worker": "tsx watch --env-file-if-exists=.env src/app/worker.main.ts | pino-pretty",
-    "build": "tsc -p tsconfig.build.json",
+    "dev:api": "tsx --conditions=source watch --env-file-if-exists=.env src/app/api.main.ts | pino-pretty",
+    "dev:worker": "tsx --conditions=source watch --env-file-if-exists=.env src/app/worker.main.ts | pino-pretty",
+    "build": "npm run build -w @uw/delivery-engine && tsc -p tsconfig.build.json",
     "start:api": "node dist/app/api.main.js",
     "start:worker": "node dist/app/worker.main.js",
-    "db:migrate": "tsx --env-file-if-exists=.env src/app/migrate.main.ts",
+    "db:migrate": "tsx --conditions=source --env-file-if-exists=.env src/app/migrate.main.ts",
     "infra:up": "docker compose up -d --wait",
     "infra:down": "docker compose down",
     "typecheck": "tsc --noEmit",
@@ -22,16 +25,19 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "deps:check": "depcruise src --config .dependency-cruiser.cjs",
+    "deps:check": "depcruise src packages --config .dependency-cruiser.cjs",
     "deps:graph": "depcruise src --config .dependency-cruiser.cjs --output-type mermaid --include-only \"^src\" --exclude \"\\.test\\.ts$\" --collapse \"^src/(app|api|platform|shared|modules/[^/]+)\"",
     "unused:check": "knip",
-    "docs:check": "tsx scripts/check-docs.ts",
+    "docs:check": "tsx --conditions=source scripts/check-docs.ts",
     "test": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "test:e2e": "npm run build && vitest run --project e2e",
     "test:coverage": "vitest run --project unit --project integration --coverage",
     "test:all": "npm run infra:up && npm run build && vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=reports/tests/junit.xml",
     "test:mutation": "stryker run",
+    "load": "npm run build && tsx --conditions=source scripts/load/run.ts",
+    "profile": "npm run build && tsx --conditions=source scripts/load/run.ts --profile",
+    "explain": "tsx --conditions=source scripts/load/explain.ts",
     "test:smoke": "vitest run --project smoke",
     "fix": "prettier --write . && eslint . --fix",
     "verify:fast": "npm run format:check && npm run lint && npm run typecheck && npm run deps:check && npm run docs:check",
@@ -45,7 +51,8 @@
     "pino": "^10.4.0",
     "postgres": "^4.1.1",
     "undici": "^7.30.2",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "@uw/delivery-engine": "1.0.0"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.4",

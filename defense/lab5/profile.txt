@@ -1,0 +1,130 @@
+LS-01 run 1/3: 472 req/s, p50 66.7 p95 90.4 p99 106.3 ms, errors 0
+LS-01 run 2/3: 485 req/s, p50 64.4 p95 90.0 p99 107.6 ms, errors 0
+LS-01 run 3/3: 492 req/s, p50 64.5 p95 86.2 p99 97.9 ms, errors 0
+LS-04 run 1: delivered 300/300 in 2.3 s; event→receiver p50 2.08 p95 2.48 p99 2.49 s (fast p95 2.47 s)
+LS-04 run 2: delivered 300/300 in 2.8 s; event→receiver p50 2.61 p95 2.97 p99 3.01 s (fast p95 2.97 s)
+LS-04 run 3: delivered 300/300 in 2.7 s; event→receiver p50 2.58 p95 2.92 p99 2.92 s (fast p95 2.92 s)
+
+### LS-04 — incident storm: 300 monitors down at once, 10 % slow channel (3 s) (3 runs)
+| metric | mean ± sd [min–max] |
+| --- | --- |
+| all delivered after, s | 2.61 ± 0.27 [2.30–2.79] |
+| event → receiver p50, s | 2.43 ± 0.30 [2.08–2.61] |
+| event → receiver p95, s | 2.79 ± 0.27 [2.48–2.97] |
+| event → receiver p99, s | 2.81 ± 0.28 [2.49–3.01] |
+| fast channel only p95, s | 2.79 ± 0.27 [2.47–2.97] |
+| fast channel only p99, s | 2.81 ± 0.28 [2.49–3.01] |
+| worker CPU during the storm, cores | 0.34 ± 0.07 [0.27–0.41] |
+| worker event-loop utilisation | 0.27 ± 0.06 [0.21–0.33] |
+| worker RSS, MB | 150.33 ± 18.58 [129.00–163.00] |
+
+measured build: c507019d682232e76c9eacb42d6e728c4633c81b · 200 monitors · node v24.15.0
+
+### LS-01 — reading the account (dashboard) (3 runs × 8 s, 32 users)
+| metric | mean ± sd [min–max] |
+| --- | --- |
+| throughput, req/s | 483.0 ± 9.9 [472.2–491.5] |
+| p50, ms | 65.2 ± 1.3 [64.4–66.7] |
+| p95, ms | 88.8 ± 2.3 [86.2–90.4] |
+| p99, ms | 103.9 ± 5.2 [97.9–107.6] |
+| errors (5xx/network) per run | 0.0 ± 0.0 [0.0–0.0] |
+| api CPU, cores | 1.09 ± 0.01 [1.08–1.09] |
+| api event-loop utilisation | 0.99 ± 0.00 [0.99–1.00] |
+| api event-loop delay p99, ms | 35.60 ± 3.74 [32.20–39.60] |
+| api RSS, MB | 262.67 ± 6.43 [258.00–270.00] |
+| worker CPU, cores | 0.05 ± 0.01 [0.04–0.06] |
+| PostgreSQL connections active / idle (avg) | 0.99 ± 0.23 [0.81–1.25] / 19.01 ± 0.23 [18.75–19.19] |
+| statuses (last run) | {"200":3959} |
+
+| endpoint | p50, ms | p95, ms | p99, ms | response, KB |
+| --- | --- | --- | --- | --- |
+| GET /v1/monitors | 64.4 ± 1.3 [63.5–65.9] | 84.7 ± 3.0 [81.3–86.5] | 99.6 ± 7.2 [93.0–107.2] | 96.3 ± 0.0 [96.3–96.3] |
+| GET /v1/incidents | 62.2 ± 1.3 [61.4–63.7] | 82.1 ± 2.4 [79.3–83.8] | 94.9 ± 6.4 [87.7–99.9] | 10.1 ± 0.0 [10.1–10.1] |
+| GET /v1/monitors/:id/stats | 76.8 ± 1.1 [75.9–78.0] | 100.3 ± 4.3 [96.6–105.1] | 120.9 ± 14.7 [109.1–137.3] | 0.2 ± 0.0 [0.2–0.2] |
+
+### Budgets (spec NFR-12, NFR-13)
+| id | budget | measured | limit | |
+| --- | --- | --- | --- | --- |
+| NFR-12 | LS-04 event → receiver p95, s | 2.79 | 6 | ok |
+| NFR-12 | LS-04 deliveries lost (storm − delivered, worst run) | 0.00 | 0 | ok |
+| NFR-13 | LS-01 p95, ms | 88.85 | 150 | ok |
+| NFR-13 | LS-01 errors (5xx / network), all runs | 0.00 | 0 | ok |
+
+raw results: reports/load/2026-11-29-c507019.json
+
+### CPU profile: api
+profile reports/profile/api.cpuprofile: 39386 ms, 27797 samples (1.42 ms each)
+
+| category | self time |
+| --- | --- |
+| node internals | 25.6 % |
+| npm: fastify | 24.7 % |
+| (idle — waiting for I/O) | 23.8 % |
+| npm: postgres | 14.7 % |
+| (program — V8/native) | 2.5 % |
+| our code: api/presenters.js | 1.6 % |
+| npm: pino | 1.2 % |
+| (garbage collector) | 1.2 % |
+| our code: modules/catalog | 0.9 % |
+| npm: @pinojs/redact | 0.9 % |
+| our code: modules/incident-engine | 0.8 % |
+| npm: undici | 0.6 % |
+| our code: api/context.js | 0.3 % |
+| our code: platform/db | 0.3 % |
+
+| top 15 functions by self time | self |
+| --- | --- |
+| `(idle)` | 23.8 % |
+| `preSerializationHookEnd (node_modules/fastify/lib/reply.js:538)` | 20.4 % |
+| `writeBuffer` | 4.7 % |
+| `utf8Slice` | 3.5 % |
+| `serialize (node_modules/fastify/lib/reply.js:1086)` | 3.4 % |
+| `clock (node_modules/postgres/src/types.js:114)` | 2.6 % |
+| `(program)` | 2.5 % |
+| `writev` | 2.0 % |
+| `(anonymous) (node_modules/postgres/src/types.js:383)` | 1.5 % |
+| `(anonymous) (node:internal/buffer:1065)` | 1.4 % |
+| `row` | 1.4 % |
+| `timestamptz (node_modules/postgres/src/types.js:161)` | 1.4 % |
+| `(anonymous)` | 1.3 % |
+| `nextTick (node:internal/process/task_queues:112)` | 1.3 % |
+| `(garbage collector)` | 1.2 % |
+
+### CPU profile: worker
+profile reports/profile/worker.cpuprofile: 40486 ms, 28835 samples (1.40 ms each)
+
+| category | self time |
+| --- | --- |
+| (idle — waiting for I/O) | 88.2 % |
+| node internals | 6.0 % |
+| npm: postgres | 1.9 % |
+| npm: undici | 1.1 % |
+| (program — V8/native) | 0.8 % |
+| npm: bullmq | 0.5 % |
+| npm: ioredis | 0.4 % |
+| (garbage collector) | 0.3 % |
+| npm: pino | 0.1 % |
+| npm: @pinojs/redact | 0.1 % |
+| our code: modules/incident-engine | 0.1 % |
+| our code: platform/db | 0.1 % |
+| npm: msgpackr | 0.1 % |
+| our code: modules/notifications | 0.1 % |
+
+| top 15 functions by self time | self |
+| --- | --- |
+| `(idle)` | 88.2 % |
+| `writeBuffer` | 0.9 % |
+| `(program)` | 0.8 % |
+| `readFileUtf8` | 0.6 % |
+| `runMicrotasks` | 0.3 % |
+| `internalModuleStat` | 0.3 % |
+| `(garbage collector)` | 0.3 % |
+| `lstat` | 0.2 % |
+| `nextTick (node:internal/process/task_queues:112)` | 0.2 % |
+| `wrapSafe (node:internal/modules/cjs/loader:1721)` | 0.2 % |
+| `open` | 0.2 % |
+| `(anonymous)` | 0.2 % |
+| `DOMException (node:internal/per_context/domexception:72)` | 0.1 % |
+| `dispatch (node_modules/postgres/src/connection.js:879)` | 0.1 % |
+| `compileSourceTextModule (node:internal/modules/esm/utils:316)` | 0.1 % |
+exit 0

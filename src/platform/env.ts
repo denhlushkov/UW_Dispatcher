@@ -55,6 +55,8 @@ const EnvSchema = z
     EMAIL_FROM: z.email().default('alerts@uw-dispatcher.local'),
     /** SSRF guard switch; unset = private targets allowed outside production only (lab 4). */
     OUTBOUND_ALLOW_PRIVATE: z.stringbool().optional(),
+    /** Load tests (lab 5): log CPU / event-loop / memory samples at this interval. */
+    PERF_SAMPLE_MS: z.coerce.number().int().min(100).optional(),
   })
   .superRefine((env, ctx) => {
     if (env.STORAGE !== 'postgres') return;

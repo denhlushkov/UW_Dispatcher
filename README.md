@@ -21,12 +21,12 @@ Email або Webhook з гарантією at-least-once, експоненцій
 
 ## Документація
 
-| Що                   | Де                                                                                                                                        |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Специфікація         | [spec.md](spec.md)                                                                                                                        |
-| Архітектурні рішення | [adr/](adr/README.md)                                                                                                                     |
-| Інженерні стандарти  | [standards/](standards/README.md)                                                                                                         |
-| Захист лабораторних  | [Лаб 1](defense/lab1/DEFENSE.md) · [Лаб 2](defense/lab2/DEFENSE.md) · [Лаб 3](defense/lab3/DEFENSE.md) · [Лаб 4](defense/lab4/DEFENSE.md) |
+| Що                   | Де                                                                                                                                                                           |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Специфікація         | [spec.md](spec.md)                                                                                                                                                           |
+| Архітектурні рішення | [adr/](adr/README.md)                                                                                                                                                        |
+| Інженерні стандарти  | [standards/](standards/README.md)                                                                                                                                            |
+| Захист лабораторних  | [Лаб 1](defense/lab1/DEFENSE.md) · [Лаб 2](defense/lab2/DEFENSE.md) · [Лаб 3](defense/lab3/DEFENSE.md) · [Лаб 4](defense/lab4/DEFENSE.md) · [Лаб 5](defense/lab5/DEFENSE.md) |
 
 ## Стек
 
@@ -76,6 +76,20 @@ docker build --build-arg GIT_SHA=$(git rev-parse HEAD) -t uw-dispatcher .   # т
 curl https://<staging>/version                                              # який коміт задеплоєно
 ```
 
+## Продуктивність
+
+Навантажувальні сценарії LS-01…LS-04 ([spec §5](spec.md#навантажувальні-сценарії-лаб-5)) запускаються проти
+зібраних api і worker на свіжій БД (потрібен `npm run infra:up`); результати мітяться SHA з `/version`.
+
+```bash
+npm run load                              # = make load: p50/p95/p99 (середнє ± sd), CPU, event loop, RSS, БД
+npm run profile                           # = make profile: те саме + CPU-профілі V8 і зведення за пакетами
+npm run explain                           # = make explain: EXPLAIN ANALYZE ключових запитів на ~2 млн рядків
+npm run load -- --scenarios=LS-04         # один сценарій; LOAD_RUNS, LOAD_STORM, LOAD_APP_DIR — у scripts/load/run.ts
+```
+
+Результати, вузьке місце й виправлення — [defense/lab5](defense/lab5/DEFENSE.md).
+
 ## Команди
 
 | Команда                 | Що робить                                                                                                           |
@@ -95,6 +109,7 @@ curl https://<staging>/version                                              # я
 | `npm run deps:graph`    | Діаграма залежностей модулів у форматі Mermaid.                                                                     |
 | `npm run unused:check`  | Невикористані файли, експорти й npm-залежності (knip).                                                              |
 | `npm run docs:check`    | Перевірка формату spec і ADR.                                                                                       |
+| `npm run load`          | Навантажувальні сценарії (= `make load`); `profile`, `explain` — див. «Продуктивність».                             |
 
 Перелік перевірок і де вони запускаються — [standards/checks.md](standards/checks.md).
 
@@ -107,10 +122,12 @@ src/
 ├── modules/    # catalog · probes · incident-engine · notifications
 ├── platform/   # env, контекст (bpId), логер, БД, міграції, черга, ідемпотентність
 └── shared/     # чисте ядро без залежностей
+packages/
+└── delivery-engine/  # @uw/delivery-engine — конвеєр доставки з DI-портами (Лаб 5)
 adr/            # архітектурні рішення (MADR)
 standards/      # інженерні стандарти курсу
 defense/        # матеріали захисту лабораторних
-scripts/        # перевірка стандартів документації
+scripts/        # перевірка стандартів документації; load/ — навантаження, профілі, EXPLAIN
 migrations/     # схема БД (SQL)
 test/           # integration · e2e · smoke · support (глобальне налаштування тестової БД)
 ```

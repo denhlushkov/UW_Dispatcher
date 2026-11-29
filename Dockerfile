@@ -4,10 +4,14 @@
 
 FROM node:24-alpine AS build
 WORKDIR /app
+# npm workspaces (lab 5): every workspace manifest must be present for `npm ci`.
 COPY package.json package-lock.json ./
+COPY packages/delivery-engine/package.json ./packages/delivery-engine/
 # --ignore-scripts: the `prepare` script installs git hooks, which a build has no use for.
 RUN npm ci --ignore-scripts
 COPY tsconfig.json tsconfig.build.json ./
+COPY packages/delivery-engine/tsconfig.json packages/delivery-engine/tsconfig.build.json ./packages/delivery-engine/
+COPY packages/delivery-engine/src ./packages/delivery-engine/src
 COPY src ./src
 RUN npm run build
 
@@ -15,7 +19,10 @@ FROM node:24-alpine AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
 COPY package.json package-lock.json ./
+COPY packages/delivery-engine/package.json ./packages/delivery-engine/
+# Links node_modules/@uw/delivery-engine to the workspace; only its compiled dist is shipped.
 RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
+COPY --from=build /app/packages/delivery-engine/dist ./packages/delivery-engine/dist
 COPY --from=build /app/dist ./dist
 COPY migrations ./migrations
 

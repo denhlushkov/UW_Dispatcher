@@ -57,6 +57,13 @@ jobs:
       - name: All test levels (npm run test:all = make test)
         run: npm run test:all
 
+      # CHK-17 (lab 5): the bottleneck found by the load test stays fixed. Uses the infrastructure
+      # test:all brought up; fails when LS-04 exceeds the NFR-12 budget.
+      - name: Delivery latency budget (LS-04, NFR-12)
+        run: npm run load -- --scenarios=LS-04
+        env:
+          LOAD_RUNS: '2'
+
       - name: Test and coverage reports
         if: always()
         uses: actions/upload-artifact@v4

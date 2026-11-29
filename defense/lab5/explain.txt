@@ -1,0 +1,27 @@
+seeding 2000 monitors, 7 days of checks…
+seeded in 76 s: { checks: 2018000, incidents: 56200, deliveries: 56200 }
+
+| query | execution, ms | plan (scans / indexes, actual rows) |
+| --- | --- | --- |
+| monitors.list (1 000 of one owner) | 0.58 | Sort (rows 1000) → Seq Scan monitors (rows 1000, removed 1000) |
+| health.of (1 000 ids) | 0.25 | Seq Scan monitor_health (rows 1000, removed 1000) |
+| incidents.open-for (1 000 ids) | 0.23 | Index Scan incidents_one_open_per_monitor (rows 100) |
+| incidents.list (1 000 ids, limit 50) | 5.68 | Limit (rows 50) → Sort (rows 50) → Seq Scan incidents (rows 28100, removed 28100) |
+| checks.stats (1 monitor, 24 h) | 0.84 | Aggregate (rows 1) → Bitmap Heap Scan check_results_20261128 (rows 75) → Bitmap Index Scan check_results_20261128_monitor_id_checked_at_idx (rows 75) → Bitmap Heap Scan check_results_20261129 (rows 69) |
+| checks.stats (1 monitor, 7 days) | 2.94 | Aggregate (rows 1) → Bitmap Heap Scan check_results_20261122 (rows 75) → Bitmap Index Scan check_results_20261122_monitor_id_checked_at_idx (rows 75) → Bitmap Heap Scan check_results_20261123 (rows 144) |
+| checks.history (1 monitor, 24 h, limit 100) | 0.37 | Limit (rows 100) → Index Scan check_results_20261206_monitor_id_checked_at_idx (rows 0) → Index Scan check_results_20261205_monitor_id_checked_at_idx (rows 0) → Index Scan check_results_20261204_monitor_id_checked_at_idx (rows 0) |
+| outbox.pending (limit 100) | 0.28 | Limit (rows 59) → Index Scan incident_events_outbox_idx (rows 59) → Index Scan incidents_pkey (rows 59) |
+| deliveries.claim-due (select part) | 0.12 | Limit (rows 50) → Sort (rows 50) → Bitmap Heap Scan deliveries (rows 59) → Bitmap Index Scan deliveries_due_idx (rows 59) |
+| deliveries.list (owner channels, limit 50) | 6.83 | Limit (rows 50) → Sort (rows 50) → Seq Scan deliveries (rows 28100, removed 28100) |
+| deliveries.list status=dead (limit 50) | 3.65 | Limit (rows 50) → Sort (rows 50) → Bitmap Heap Scan deliveries (rows 511, removed 27589) → Bitmap Index Scan deliveries_channel_created_idx (rows 28100) |
+| rollup of one day (SC-09) | 341.46 | Aggregate (rows 48000) → Sort (rows 288000) → Seq Scan check_results_20261128 (rows 288000) |
+
+| query, enable_seqscan = off | execution, ms | plan |
+| --- | --- | --- |
+| monitors.list (1 000 of one owner) | 0.55 | Sort (rows 1000) → Bitmap Heap Scan monitors (rows 1000) → Bitmap Index Scan monitors_owner_idx (rows 1000) |
+| health.of (1 000 ids) | 0.49 | Bitmap Heap Scan monitor_health (rows 1000) → Bitmap Index Scan monitor_health_pkey (rows 1000) |
+| incidents.list (1 000 ids, limit 50) | 5.82 | Limit (rows 50) → Sort (rows 50) → Bitmap Heap Scan incidents (rows 28100) → Bitmap Index Scan incidents_monitor_opened_idx (rows 28100) |
+| deliveries.list (owner channels, limit 50) | 4.92 | Limit (rows 50) → Sort (rows 50) → Bitmap Heap Scan deliveries (rows 28100) → Bitmap Index Scan deliveries_channel_created_idx (rows 28100) |
+| rollup of one day (SC-09) | 627.33 | Aggregate (rows 48000) → Sort (rows 288000) → Index Scan check_results_20261128_pkey (rows 288000) |
+
+raw plans: reports/load/explain.json.txt

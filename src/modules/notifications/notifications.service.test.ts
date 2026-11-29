@@ -19,7 +19,7 @@ import { createLogger } from '../../platform/logger.js';
 import { ConflictError, NotFoundError } from '../../shared/errors.js';
 import { DeliveriesService } from './deliveries.service.js';
 import { DispatchService } from './dispatch.service.js';
-import type { SendOutcome } from './domain/retry.js';
+import type { SendOutcome } from '@uw/delivery-engine';
 import { createMemoryDeliveries } from './memory.js';
 import type { DeliveryId } from './domain/delivery.js';
 import type {
@@ -102,8 +102,10 @@ function world(
   const deliveries = createMemoryDeliveries();
   const dispatched: IncidentEventId[] = [];
   const events = {
-    pendingEvents: () =>
-      Promise.resolve((options.pending ?? []).filter((p) => !dispatched.includes(p.event.id))),
+    pendingEvents: (limit: number) =>
+      Promise.resolve(
+        (options.pending ?? []).filter((p) => !dispatched.includes(p.event.id)).slice(0, limit),
+      ),
     markDispatched: (ids: readonly IncidentEventId[]) => {
       dispatched.push(...ids);
       return Promise.resolve();
@@ -154,6 +156,58 @@ describe('DispatchService (SC-04)', () => {
       'opened-degraded->all',
     ]);
     expect(await service.dispatchOutbox()).toEqual({ events: 0, deliveries: 0 });
+  });
+
+  it('drains an incident storm in one tick, batch after batch', async () => {
+    const pending = Array.from({ length: 250 }, (_, i) => ({
+      event: event('opened', 'down', `storm-${String(i)}`),
+      acknowledged: false,
+    }));
+    const w = world({
+      pending,
+      subscriptions: [subs('degraded', 'all')],
+      channels: [channel('all')],
+    });
+    const service = new DispatchService(
+      w.events,
+      w.monitors,
+      w.channels,
+      w.deliveries,
+      clock(),
+      logger,
+    );
+    expect(await service.dispatchOutbox()).toEqual({ events: 250, deliveries: 250 });
+    expect(w.dispatched).toHaveLength(250);
+  });
+
+  it('a tick stops draining after its time budget; the next tick continues', async () => {
+    const pending = Array.from({ length: 250 }, (_, i) => ({
+      event: event('opened', 'down', `storm-${String(i)}`),
+      acknowledged: false,
+    }));
+    const w = world({
+      pending,
+      subscriptions: [subs('degraded', 'all')],
+      channels: [channel('all')],
+    });
+    const c = clock();
+    const slowEvents = {
+      ...w.events,
+      pendingEvents: (limit: number) => {
+        c.advance(6_000); // every batch "takes" 6 s: the 10 s budget ends after the second
+        return w.events.pendingEvents(limit);
+      },
+    };
+    const service = new DispatchService(
+      slowEvents,
+      w.monitors,
+      w.channels,
+      w.deliveries,
+      c,
+      logger,
+    );
+    expect(await service.dispatchOutbox()).toEqual({ events: 200, deliveries: 200 });
+    expect(await service.dispatchOutbox()).toEqual({ events: 50, deliveries: 50 });
   });
 
   it('skips escalations of acknowledged incidents and disabled channels', async () => {
