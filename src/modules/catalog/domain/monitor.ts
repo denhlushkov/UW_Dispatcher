@@ -38,3 +38,8 @@ export interface Monitor {
   createdAt: Date;
   updatedAt: Date;
 }
+
+import type { CheckOutcome } from '../../probes/index.js';
+
+/** Catalog must not depend on probes (catalog-is-upstream). */
+export type LastOutcome = CheckOutcome;
