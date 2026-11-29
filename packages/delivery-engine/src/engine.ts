@@ -48,11 +48,12 @@ export interface DeliveryEngine {
 const EXHAUSTED: SendOutcome = { kind: 'fatal', status: null, error: 'attempts exhausted' };
 
 /**
- * At-least-once delivery as a pipeline (lab 5). The previous engine claimed a batch, waited for
- * its slowest send, wrote the results and only then claimed again — one slow receiver held back
- * every delivery behind it (head-of-line blocking, measured in defense/lab5). Here every
- * delivery occupies one of `concurrency` slots; freed slots are refilled in batches and results
- * are flushed in batches, so throughput follows the *average* receiver, not the slowest one.
+ * At-least-once delivery as a pipeline (lab 5). The previous sender claimed one batch per tick
+ * and held it until its slowest send returned: throughput was capped at one batch per poll
+ * interval whatever the receivers' speed, and every batch occupied a job slot for as long as its
+ * slowest receiver took (both measured in defense/lab5). Here every delivery occupies one of
+ * `concurrency` slots; freed slots are refilled in batches within the same drain and results are
+ * flushed in batches, so throughput follows the *average* receiver, not the slowest one.
  */
 export function createDeliveryEngine<D extends LeasedDelivery>(
   dependencies: DeliveryEngineDependencies<D>,
