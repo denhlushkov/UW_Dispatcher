@@ -10,6 +10,8 @@ import type {
 } from './ports.js';
 
 const OUTBOX_BATCH = 100;
+/** One dispatch tick drains the outbox batch after batch for at most this long (lab 5). */
+const OUTBOX_DRAIN_MS = 10_000;
 
 /**
  * SC-04: outbox events -> one delivery per (event x matching channel). A batch costs a fixed
@@ -26,7 +28,24 @@ export class DispatchService {
     private readonly logger: Logger,
   ) {}
 
+  /**
+   * Batch after batch until the outbox is empty (or OUTBOX_DRAIN_MS passed). One batch per tick
+   * capped the fan-out at 100 events per poll interval: an incident storm waited in the outbox
+   * for several ticks before the sender saw it (LS-04, defense/lab5).
+   */
   async dispatchOutbox(): Promise<{ events: number; deliveries: number }> {
+    const startedAt = this.clock.now().getTime();
+    const total = { events: 0, deliveries: 0 };
+    for (;;) {
+      const batch = await this.dispatchBatch();
+      total.events += batch.events;
+      total.deliveries += batch.deliveries;
+      if (batch.events < OUTBOX_BATCH) return total;
+      if (this.clock.now().getTime() - startedAt >= OUTBOX_DRAIN_MS) return total;
+    }
+  }
+
+  private async dispatchBatch(): Promise<{ events: number; deliveries: number }> {
     const pending = await this.events.pendingEvents(OUTBOX_BATCH);
     if (pending.length === 0) return { events: 0, deliveries: 0 };
 
