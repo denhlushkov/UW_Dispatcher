@@ -79,7 +79,7 @@ beforeAll(async () => {
     RETRY_MAX_DELAY_MS: '200',
   };
   base = await start('dist/app/api.main.js', 'api', /Server listening at (http:\/\/[^"\s]+)/, env);
-  await start('dist/app/worker.main.js', 'worker', /"msg":"(worker started)"/, env);
+  await start('dist/app/worker.main.js', 'worker', /"msg":"(background jobs started)"/, env);
 });
 
 afterAll(async () => {

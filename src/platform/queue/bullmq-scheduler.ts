@@ -100,6 +100,11 @@ export class BullMqScheduler implements Scheduler {
     this.workers.push(worker);
   }
 
+  async ping(): Promise<void> {
+    await this.ensureConnected();
+    await this.connection.ping();
+  }
+
   async close(): Promise<void> {
     await Promise.all(this.workers.map((worker) => worker.close()));
     await Promise.all([...this.queues.values()].map((queue) => queue.close()));

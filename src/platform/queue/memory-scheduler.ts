@@ -64,6 +64,10 @@ export class MemoryScheduler implements Scheduler {
     this.consumers.set(queue, { handler, concurrency, running: 0 });
   }
 
+  ping(): Promise<void> {
+    return Promise.resolve();
+  }
+
   close(): Promise<void> {
     for (const schedule of this.schedules.values()) clearInterval(schedule.timer);
     this.schedules.clear();

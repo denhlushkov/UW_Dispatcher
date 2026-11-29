@@ -17,6 +17,19 @@ const EnvSchema = z
     HTTP_PORT: z.coerce.number().int().min(0).max(65_535).default(3000),
     /** memory: prototype on static in-memory data; postgres: PostgreSQL + BullMQ/Redis. */
     STORAGE: z.enum(['memory', 'postgres']).default('memory'),
+    /** api: HTTP only; worker: jobs only; all: both in one process (single-node staging). */
+    PROCESS_ROLE: z.enum(['api', 'worker', 'all']).default('api'),
+    /** The container runs schema migrations before serving (lab 4); dev uses db:migrate. */
+    MIGRATE_ON_START: z.stringbool().default(false),
+    MIGRATION_LOCK_TIMEOUT_MS: z.coerce.number().int().positive().default(5000),
+    MIGRATION_STATEMENT_TIMEOUT_MS: z.coerce.number().int().positive().default(60_000),
+    /** The deployed commit: the Docker build arg, or Render's runtime variable. */
+    APP_GIT_SHA: z.string().min(1).optional(),
+    RENDER_GIT_COMMIT: z.string().min(1).optional(),
+    /** Public base URL of this deployment (the staging seed monitors itself through it). */
+    PUBLIC_URL: z.url().optional(),
+    /** API key of the seeded demo user outside memory mode: a secret of the environment. */
+    DEMO_API_KEY: z.string().startsWith('uwk_').min(24).optional(),
     DATABASE_URL: z.url().optional(),
     DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
     REDIS_URL: z.url().optional(),
@@ -24,7 +37,7 @@ const EnvSchema = z
       .string()
       .regex(/^[a-z0-9:_-]{1,32}$/)
       .default('uw'),
-    /** Static demo data, memory mode only (prototype). */
+    /** Demo data: the public key in memory mode; DEMO_API_KEY elsewhere (staging), else skipped. */
     SEED_DEMO_DATA: z.stringbool().default(true),
 
     PROBE_CONCURRENCY: z.coerce.number().int().min(1).max(500).default(20),

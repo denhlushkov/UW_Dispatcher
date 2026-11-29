@@ -3,7 +3,7 @@ import postgres from 'postgres';
 import type { TestProject } from 'vitest/node';
 
 import { Database } from '../../src/platform/db/database.js';
-import { migrate } from '../../src/platform/db/migrate.js';
+import { buildIndexes, migrateSchema, runDataMigrations } from '../../src/platform/db/migrate.js';
 import { createLogger } from '../../src/platform/logger.js';
 
 /**
@@ -44,7 +44,13 @@ export default async function setup(project: TestProject): Promise<() => Promise
 
   const logger = createLogger({ LOG_LEVEL: 'warn', NODE_ENV: 'test' });
   const db = await Database.connect(url.toString(), 2, logger);
-  await migrate(db, 'migrations', logger);
+  // The same three steps as a deployment, in order (adr/0009).
+  await migrateSchema(db, 'migrations', logger, {
+    lockTimeoutMs: 5000,
+    statementTimeoutMs: 60_000,
+  });
+  await buildIndexes(db, 'migrations', logger);
+  await runDataMigrations(db, 'migrations', logger);
   await db.close();
 
   // QUEUE_PREFIX allows 32 characters: base-36 time + pid + project initial.
