@@ -13,7 +13,7 @@ export type {
   TimeRange,
   TimeSeriesMaintenance,
 } from './ports.js';
-export { httpProbe, type ProbeExecutor } from './http-probe.js';
+export { createHttpProbe, type ProbeExecutor } from './http-probe.js';
 export { ChecksService, RAW_RETENTION_DAYS, type PeriodStats } from './checks.service.js';
 export { CHECK_JOB, PROBE_QUEUE, ProbeScheduleService } from './schedule.service.js';
 export { MaintenanceService } from './maintenance.service.js';

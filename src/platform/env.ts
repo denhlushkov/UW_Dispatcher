@@ -40,6 +40,8 @@ const EnvSchema = z
     EMAIL_API_URL: z.url().optional(),
     EMAIL_API_TOKEN: z.string().min(1).optional(),
     EMAIL_FROM: z.email().default('alerts@uw-dispatcher.local'),
+    /** SSRF guard switch; unset = private targets allowed outside production only (lab 4). */
+    OUTBOUND_ALLOW_PRIVATE: z.stringbool().optional(),
   })
   .superRefine((env, ctx) => {
     if (env.STORAGE !== 'postgres') return;
