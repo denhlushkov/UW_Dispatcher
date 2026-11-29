@@ -4,8 +4,8 @@ name: ci
 on:
   push:
     branches: [main]
+  # Every PR, including stacked ones (lab 3 is based on the lab 2 branch).
   pull_request:
-    branches: [main]
 
 concurrency:
   group: ci-${{ github.ref }}

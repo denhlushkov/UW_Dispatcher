@@ -703,32 +703,33 @@ monitor: {id, name, url}}`, заголовки `Idempotency-Key`, `X-UW-Timestam
 
 ## 8. Трасування
 
-| ID    | Модулі                                | ADR  | Перевірка (план → лаб)                                                |
-| ----- | ------------------------------------- | ---- | --------------------------------------------------------------------- |
-| FR-01 | api, catalog                          | —    | інтеграційний тест реєстрації та 401 (Лаб 2–3)                        |
-| FR-02 | api, catalog, probes                  | 0002 | E2E CRUD монітора (Лаб 3)                                             |
-| FR-03 | probes                                | 0002 | інтеграційний тест runner + фейковий ендпоінт (Лаб 3)                 |
-| FR-04 | probes (domain)                       | —    | unit-тести класифікатора (Лаб 3)                                      |
-| FR-05 | incident-engine (domain)              | —    | unit-тести машини станів з повним покриттям гілок + мутаційне (Лаб 3) |
-| FR-06 | incident-engine                       | 0003 | інтеграційний тест унікального відкритого інциденту (Лаб 3)           |
-| FR-07 | api, catalog                          | —    | інтеграційний тест складеного FK підписок (Лаб 3)                     |
-| FR-08 | notifications                         | 0003 | unit-тести backoff; інтеграційний тест ретраїв (Лаб 3)                |
-| FR-09 | notifications                         | 0003 | unit-тест підпису HMAC (Лаб 3)                                        |
-| FR-10 | api, incident-engine, notifications   | —    | E2E: інцидент → доставки → retry (Лаб 3)                              |
-| FR-11 | api, probes                           | 0004 | інтеграційний тест агрегацій (Лаб 3)                                  |
-| SC-01 | api, catalog                          | —    | FR-01                                                                 |
-| SC-02 | api, catalog, probes                  | 0002 | FR-02, FR-07                                                          |
-| SC-03 | probes, incident-engine               | 0003 | FR-03 – FR-06                                                         |
-| SC-04 | incident-engine, notifications        | 0003 | FR-08                                                                 |
-| SC-05 | notifications                         | 0003 | FR-08, FR-09                                                          |
-| SC-06 | api, catalog, probes, incident-engine | 0002 | FR-02                                                                 |
-| SC-07 | api, incident-engine, notifications   | —    | FR-10                                                                 |
-| SC-08 | api, probes                           | 0004 | FR-11                                                                 |
-| SC-09 | probes                                | 0004 | NFR-04                                                                |
-| SC-10 | api, platform                         | 0006 | інтеграційний тест повтору з тим самим ключем (Лаб 3)                 |
+| ID    | Модулі                                | ADR  | Автоматична перевірка (Лаб 3)                                                                  |
+| ----- | ------------------------------------- | ---- | ---------------------------------------------------------------------------------------------- |
+| FR-01 | api, catalog                          | —    | unit `catalog.service.test` (ключ, нормалізація email), HTTP `app/api.test` (401, 409)         |
+| FR-02 | api, catalog, probes                  | 0002 | контракт сховищ (CAS `version`, м'яке видалення), HTTP `app/api.test` SC-06, e2e               |
+| FR-03 | probes                                | 0002 | integration `http-probe.test` (реальні сокети), unit `probes.service.test`, e2e                |
+| FR-04 | probes (domain)                       | —    | unit `classify.test` (мутаційна оцінка 100 %)                                                  |
+| FR-05 | incident-engine (domain)              | —    | unit `state-machine.test`: 100 % інструкцій/гілок, мутаційна 95 % (2 еквівалентні)             |
+| FR-06 | incident-engine                       | 0003 | контракт: 12 паралельних перевірок → один інцидент (`FOR UPDATE`)                              |
+| FR-07 | api, catalog                          | —    | контракт: складений FK; HTTP на PostgreSQL: чужий канал → 404                                  |
+| FR-08 | notifications                         | 0003 | unit `retry.test`, `notifications.service.test`; контракт lease/`SKIP LOCKED`; e2e dead letter |
+| FR-09 | notifications                         | 0003 | unit `webhook.sender.test` (WebCrypto); отримувач перевіряє підпис в integration і e2e         |
+| FR-10 | api, incident-engine, notifications   | —    | e2e: інцидент → доставки → dead → retry, журнал 1–6                                            |
+| FR-11 | api, probes                           | 0004 | unit `stats.test` (паритет з `percentile_cont`), контракт часових рядів                        |
+| SC-01 | api, catalog                          | —    | FR-01                                                                                          |
+| SC-02 | api, catalog, probes                  | 0002 | FR-02, FR-07; integration: звірка розкладу BullMQ                                              |
+| SC-03 | probes, incident-engine               | 0003 | FR-03 – FR-06; контракт: застарілий результат ігнорується                                      |
+| SC-04 | incident-engine, notifications        | 0003 | FR-08; unit: маршрутизація за `minSeverity`, підтверджені ескалації                            |
+| SC-05 | notifications                         | 0003 | FR-08, FR-09                                                                                   |
+| SC-06 | api, catalog, probes, incident-engine | 0002 | FR-02; unit: закриття інциденту на паузі/видаленні та ремонт                                   |
+| SC-07 | api, incident-engine, notifications   | —    | FR-10                                                                                          |
+| SC-08 | api, probes                           | 0004 | FR-11; unit: сирі дані vs rollups, межі періоду                                                |
+| SC-09 | probes                                | 0004 | контракт: rollup → drop; unit: порядок «rollup дня перед його drop»                            |
+| SC-10 | api, platform                         | 0006 | контракт сховища ключів; HTTP на PostgreSQL: 5 паралельних POST → 1 монітор                    |
 
 Межі модулів (§3.4) перевіряються автоматично: `npm run deps:check`. NFR-05 (`bpId` у кожному
-рядку логу) — ADR-0007, демонстрація в [defense/lab2](defense/lab2/DEFENSE.md).
+рядку логу) — ADR-0007, перевіряє e2e на логах обох процесів. Усі рівні: `npm run test:all`;
+аналіз ефективності тестів — [defense/lab3](defense/lab3/DEFENSE.md).
 
 ## 9. Відкриті питання
 
