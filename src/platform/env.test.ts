@@ -8,7 +8,7 @@ describe('loadEnv', () => {
       NODE_ENV: 'development',
       LOG_LEVEL: 'info',
       HTTP_HOST: '127.0.0.1',
-      HTTP_PORT: 3000,
+      HTTP_PORT: 3001,
     });
   });
 
