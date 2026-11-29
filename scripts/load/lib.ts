@@ -181,6 +181,14 @@ export function startApp(
   const { stdout, stderr: errors } = child;
   if (!stdout || !errors) throw new Error('child has no stdio');
   errors.on('data', (chunk: Buffer) => stderr.push(chunk.toString()));
+  let stopping = false;
+  child.once('exit', (code, signal) => {
+    // A process that dies under load is a finding, not noise: say how, with its last stderr.
+    if (!stopping)
+      console.error(
+        `\n${name} exited unexpectedly: code ${String(code)}, signal ${String(signal)}\n${stderr.join('').slice(-4000)}`,
+      );
+  });
   return new Promise((resolve, reject) => {
     createInterface({ input: stdout }).on('line', (line) => {
       trace?.write(`${line}\n`);
@@ -197,6 +205,7 @@ export function startApp(
           readyMatch: match[1] ?? '',
           stop: () =>
             new Promise((done) => {
+              stopping = true;
               const force = setTimeout(() => child.kill(), 15_000);
               child.once('exit', () => {
                 clearTimeout(force);
