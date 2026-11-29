@@ -5,6 +5,7 @@ import { createLogger } from '../platform/logger.js';
 /** Composition root of the API process: the only place that wires concrete resources. */
 async function main(): Promise<void> {
   const env = loadEnv();
+  console.log('starting with', env.HTTP_PORT);
   const logger = createLogger(env);
   const app = buildServer({ logger });
 
