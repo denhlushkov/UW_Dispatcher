@@ -151,7 +151,20 @@ export function createDeliveryEngine<D extends LeasedDelivery>(
         }
       };
 
-      await refill();
+      // A failed claim or prepare (the database is gone) stops claiming, but the sends already
+      // in flight still finish and are recorded before the error surfaces: otherwise their
+      // results would be lost and the deliveries sent again after the lease (duplicates).
+      let failure: { error: unknown } | undefined;
+      const safeRefill = async (): Promise<void> => {
+        try {
+          await refill();
+        } catch (error) {
+          failure ??= { error };
+          exhausted = true;
+        }
+      };
+
+      await safeRefill();
       while (inFlight.size > 0) {
         // Wake on the next finished send or on the flush interval, whichever comes first.
         let timer: NodeJS.Timeout | undefined;
@@ -164,10 +177,11 @@ export function createDeliveryEngine<D extends LeasedDelivery>(
         clearTimeout(timer);
         if (clock.now().getTime() - lastFlush >= options.flushIntervalMs || inFlight.size === 0)
           await flush();
-        await refill();
+        await safeRefill();
       }
       await flush();
       if (stats.claimed > 0) logger.info({ ...stats }, 'deliveries drained');
+      if (failure) throw failure.error;
       return stats;
     },
   };

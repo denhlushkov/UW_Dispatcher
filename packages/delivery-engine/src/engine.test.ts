@@ -203,6 +203,24 @@ describe('createDeliveryEngine', () => {
     expect(queue.claims.at(-1)).toBe(0); // the last claim found the queue empty
   });
 
+  it('a failing claim surfaces only after the sends in flight are recorded', async () => {
+    const queue = queueOf(Array.from({ length: 8 }, (_, i) => delivery(`d${String(i)}`, 20)));
+    const claim = queue.claim.bind(queue);
+    let claims = 0;
+    queue.claim = (now, limit, leaseMs) => {
+      claims += 1;
+      return claims === 1
+        ? claim(now, limit, leaseMs)
+        : Promise.reject(new Error('connection terminated'));
+    };
+    const engine = createDeliveryEngine(
+      { queue, transport: transportOf(new Map()), clock, logger: silent },
+      { ...options, concurrency: 4, refillAt: 1 },
+    );
+    await expect(engine.drain()).rejects.toThrow('connection terminated');
+    expect(queue.recorded.map((r) => r.deliveryId)).toEqual(['d0', 'd1', 'd2', 'd3']);
+  });
+
   it('an empty queue costs one claim and no writes', async () => {
     const queue = queueOf([]);
     const stats = await createDeliveryEngine(
