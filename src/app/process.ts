@@ -31,11 +31,14 @@ async function readiness(container: Container, expectedSchema: string | null): P
     try {
       const applied = await appliedSchemaVersion(container.db);
       checks['database'] = 'ok';
-      checks['schema'] =
-        applied === expectedSchema
-          ? `ok (${String(applied)})`
-          : `behind (${String(applied)} < ${String(expectedSchema)})`;
-      ready &&= applied === expectedSchema;
+      // A *newer* schema is fine: during blue-green the old version keeps serving on the
+      // expanded schema of the new one (migrations are backward compatible, adr/0009).
+      // Versions are zero-padded, so string order is numeric order.
+      const fits = applied !== null && (expectedSchema === null || applied >= expectedSchema);
+      checks['schema'] = fits
+        ? `ok (${applied})`
+        : `behind (${String(applied)} < ${String(expectedSchema)})`;
+      ready &&= fits;
     } catch (error) {
       checks['database'] = error instanceof Error ? error.message : 'unavailable';
       ready = false;
