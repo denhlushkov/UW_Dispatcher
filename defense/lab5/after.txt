@@ -1,0 +1,98 @@
+LS-01 run 1/5: 515 req/s, p50 61.1 p95 82.1 p99 97.2 ms, errors 0
+LS-01 run 2/5: 536 req/s, p50 59.1 p95 78.6 p99 87.8 ms, errors 0
+LS-01 run 3/5: 548 req/s, p50 57.9 p95 76.3 p99 86.3 ms, errors 0
+LS-01 run 4/5: 560 req/s, p50 56.9 p95 74.1 p99 82.6 ms, errors 0
+LS-01 run 5/5: 541 req/s, p50 58.7 p95 77.1 p99 87.0 ms, errors 0
+LS-02 run 1/5: 865 req/s, p50 34.8 p95 52.2 p99 60.7 ms, errors 0
+LS-02 run 2/5: 888 req/s, p50 33.9 p95 51.1 p99 57.2 ms, errors 0
+LS-02 run 3/5: 903 req/s, p50 33.3 p95 50.0 p99 55.8 ms, errors 0
+LS-02 run 4/5: 901 req/s, p50 33.3 p95 50.1 p99 55.9 ms, errors 0
+LS-02 run 5/5: 884 req/s, p50 33.8 p95 51.6 p99 62.9 ms, errors 0
+LS-03 run 1/5: 518 req/s, p50 61.8 p95 77.7 p99 83.2 ms, errors 0
+LS-03 run 2/5: 519 req/s, p50 61.6 p95 79.6 p99 84.5 ms, errors 0
+LS-03 run 3/5: 498 req/s, p50 62.8 p95 80.4 p99 90.7 ms, errors 0
+LS-03 run 4/5: 514 req/s, p50 62.1 p95 79.2 p99 89.3 ms, errors 0
+LS-03 run 5/5: 486 req/s, p50 64.0 p95 78.9 p99 84.0 ms, errors 0
+LS-04 run 1: delivered 300/300 in 3.6 s; event→receiver p50 3.41 p95 3.75 p99 3.76 s (fast p95 3.75 s)
+LS-04 run 2: delivered 300/300 in 2.9 s; event→receiver p50 2.75 p95 3.02 p99 3.03 s (fast p95 3.02 s)
+LS-04 run 3: delivered 300/300 in 3.1 s; event→receiver p50 2.90 p95 3.17 p99 3.18 s (fast p95 3.17 s)
+
+### LS-04 — incident storm: 300 monitors down at once, 10 % slow channel (3 s) (3 runs)
+| metric | mean ± sd [min–max] |
+| --- | --- |
+| all delivered after, s | 3.17 ± 0.37 [2.85–3.58] |
+| event → receiver p50, s | 3.02 ± 0.35 [2.75–3.41] |
+| event → receiver p95, s | 3.32 ± 0.38 [3.02–3.75] |
+| event → receiver p99, s | 3.33 ± 0.39 [3.03–3.76] |
+| fast channel only p95, s | 3.32 ± 0.38 [3.02–3.75] |
+| fast channel only p99, s | 3.33 ± 0.39 [3.03–3.76] |
+| worker CPU during the storm, cores | 0.24 ± 0.06 [0.18–0.29] |
+| worker event-loop utilisation | 0.19 ± 0.04 [0.16–0.24] |
+| worker RSS, MB | 127.00 ± 20.30 [109.00–149.00] |
+
+measured build: c507019d682232e76c9eacb42d6e728c4633c81b · 200 monitors · node v24.15.0
+
+### LS-01 — reading the account (dashboard) (5 runs × 8 s, 32 users)
+| metric | mean ± sd [min–max] |
+| --- | --- |
+| throughput, req/s | 540.0 ± 16.4 [515.5–559.9] |
+| p50, ms | 58.7 ± 1.6 [56.9–61.1] |
+| p95, ms | 77.6 ± 3.0 [74.1–82.1] |
+| p99, ms | 88.2 ± 5.4 [82.6–97.2] |
+| errors (5xx/network) per run | 0.0 ± 0.0 [0.0–0.0] |
+| api CPU, cores | 1.01 ± 0.02 [0.99–1.04] |
+| api event-loop utilisation | 1.00 ± 0.00 [0.99–1.00] |
+| api event-loop delay p99, ms | 33.40 ± 5.41 [27.70–42.20] |
+| api RSS, MB | 229.00 ± 4.69 [222.00–234.00] |
+| worker CPU, cores | 0.01 ± 0.01 [0.00–0.01] |
+| PostgreSQL connections active / idle (avg) | 0.91 ± 0.09 [0.81–1.03] / 16.94 ± 3.55 [10.97–19.19] |
+| statuses (last run) | {"200":4352} |
+
+| endpoint | p50, ms | p95, ms | p99, ms | response, KB |
+| --- | --- | --- | --- | --- |
+| GET /v1/monitors | 57.9 ± 1.4 [56.4–60.1] | 73.5 ± 2.5 [70.7–77.1] | 81.9 ± 6.3 [75.7–92.1] | 96.3 ± 0.0 [96.3–96.3] |
+| GET /v1/incidents | 55.8 ± 1.6 [53.8–58.0] | 71.5 ± 2.4 [68.5–75.2] | 80.7 ± 7.1 [73.2–92.4] | 10.1 ± 0.0 [10.1–10.1] |
+| GET /v1/monitors/:id/stats | 69.2 ± 2.1 [66.7–72.4] | 88.3 ± 3.0 [84.4–92.7] | 100.1 ± 11.6 [88.8–119.7] | 0.2 ± 0.0 [0.2–0.2] |
+
+### LS-02 — changing configuration (pause / resume) (5 runs × 8 s, 32 users)
+| metric | mean ± sd [min–max] |
+| --- | --- |
+| throughput, req/s | 888.3 ± 15.2 [865.1–902.6] |
+| p50, ms | 33.8 ± 0.6 [33.3–34.8] |
+| p95, ms | 51.0 ± 1.0 [50.0–52.2] |
+| p99, ms | 58.5 ± 3.2 [55.8–62.9] |
+| errors (5xx/network) per run | 0.0 ± 0.0 [0.0–0.0] |
+| api CPU, cores | 0.92 ± 0.03 [0.90–0.97] |
+| api event-loop utilisation | 0.89 ± 0.01 [0.88–0.90] |
+| api event-loop delay p99, ms | 14.90 ± 3.07 [12.70–20.00] |
+| api RSS, MB | 298.00 ± 30.86 [258.00–327.00] |
+| worker CPU, cores | 0.64 ± 0.05 [0.58–0.73] |
+| PostgreSQL connections active / idle (avg) | 4.64 ± 0.31 [4.31–5.13] / 15.29 ± 0.38 [14.88–15.72] |
+| statuses (last run) | {"200":7100} |
+
+### LS-03 — checks: probe + state machine + outbox (check now) (5 runs × 8 s, 32 users)
+| metric | mean ± sd [min–max] |
+| --- | --- |
+| throughput, req/s | 507.1 ± 14.5 [486.3–518.9] |
+| p50, ms | 62.5 ± 1.0 [61.6–64.0] |
+| p95, ms | 79.2 ± 1.0 [77.7–80.4] |
+| p99, ms | 86.3 ± 3.4 [83.2–90.7] |
+| errors (5xx/network) per run | 0.0 ± 0.0 [0.0–0.0] |
+| api CPU, cores | 0.69 ± 0.03 [0.65–0.72] |
+| api event-loop utilisation | 0.64 ± 0.03 [0.60–0.68] |
+| api event-loop delay p99, ms | 26.32 ± 2.53 [24.50–30.70] |
+| api RSS, MB | 333.40 ± 14.33 [326.00–359.00] |
+| worker CPU, cores | 0.02 ± 0.02 [0.00–0.05] |
+| PostgreSQL connections active / idle (avg) | 3.52 ± 0.66 [2.58–4.19] / 14.53 ± 3.27 [9.19–17.42] |
+| statuses (last run) | {"200":3915} |
+
+### Budgets (spec NFR-12, NFR-13)
+| id | budget | measured | limit | |
+| --- | --- | --- | --- | --- |
+| NFR-12 | LS-04 event → receiver p95, s | 3.32 | 6 | ok |
+| NFR-12 | LS-04 deliveries lost (storm − delivered, worst run) | 0.00 | 0 | ok |
+| NFR-13 | LS-01 p95, ms | 77.64 | 150 | ok |
+| NFR-13 | LS-01 errors (5xx / network), all runs | 0.00 | 0 | ok |
+
+raw results: reports/load/2026-11-29-c507019.json
+exit 0
