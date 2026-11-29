@@ -150,6 +150,15 @@ describe('createDeliveryEngine', () => {
       responseStatus: 503,
       error: 'HTTP 503',
     });
+    // The last allowed attempt is really sent (dead because it failed, not because it was skipped).
+    expect(queue.recorded.find((r) => r.deliveryId === 'last')?.attempt).toMatchObject({
+      outcome: 'retryable',
+      responseStatus: 503,
+    });
+    for (const { attempt } of queue.recorded) {
+      expect(attempt.durationMs).toBeGreaterThanOrEqual(0);
+      expect(attempt.durationMs).toBeLessThan(1000);
+    }
   });
 
   it('a delivery past its attempt budget (lease expired too often) is dead without being sent', async () => {
@@ -167,19 +176,28 @@ describe('createDeliveryEngine', () => {
   });
 
   it('a transport that throws becomes a retryable attempt and does not stop the drain', async () => {
-    const queue = queueOf([delivery('a'), delivery('b')]);
+    const queue = queueOf([delivery('a'), delivery('b'), delivery('c')]);
+    // A rejection that is not an Error (typed as one only to get past the linter).
+    const notAnError = { reason: 'boom' } as unknown as Error;
     const transport: DeliveryTransport<TestDelivery> = {
       prepare: () =>
         Promise.resolve((d) =>
-          d.id === 'a' ? Promise.reject(new Error('socket hang up')) : Promise.resolve(ok),
+          d.id === 'a'
+            ? Promise.reject(new Error('socket hang up'))
+            : d.id === 'c'
+              ? Promise.reject(notAnError)
+              : Promise.resolve(ok),
         ),
     };
     const stats = await createDeliveryEngine(
       { queue, transport, clock, logger: silent },
       options,
     ).drain();
-    expect(stats).toMatchObject({ delivered: 1, retried: 1 });
+    expect(stats).toMatchObject({ delivered: 1, retried: 2 });
     expect(queue.recorded.find((r) => r.deliveryId === 'a')?.attempt.error).toBe('socket hang up');
+    expect(queue.recorded.find((r) => r.deliveryId === 'c')?.attempt.error).toBe(
+      'transport failed',
+    );
   });
 
   it('stops claiming after maxDrainMs but still records what is in flight', async () => {
@@ -219,6 +237,139 @@ describe('createDeliveryEngine', () => {
     );
     await expect(engine.drain()).rejects.toThrow('connection terminated');
     expect(queue.recorded.map((r) => r.deliveryId)).toEqual(['d0', 'd1', 'd2', 'd3']);
+    expect(claims).toBe(2); // no further claims against a failing queue in the same drain
+  });
+
+  it('counts and logs every decision, plus one summary line per drain that claimed anything', async () => {
+    const logged: { level: string; message: string; fields: Record<string, unknown> }[] = [];
+    const recorder: EngineLogger = {
+      debug: (fields, message) => logged.push({ level: 'debug', message, fields }),
+      info: (fields, message) => logged.push({ level: 'info', message, fields }),
+      warn: (fields, message) => logged.push({ level: 'warn', message, fields }),
+    };
+    const queue = queueOf([
+      delivery('ok'),
+      delivery('retry', 5, { kind: 'retryable', status: 503, error: 'HTTP 503' }),
+      delivery('fatal', 5, { kind: 'fatal', status: 404, error: 'HTTP 404' }),
+    ]);
+    const engine = createDeliveryEngine(
+      { queue, transport: transportOf(new Map()), clock, logger: recorder },
+      options,
+    );
+    const stats = await engine.drain();
+    expect(stats).toMatchObject({ claimed: 3, delivered: 1, retried: 1, dead: 1 });
+    expect(stats.writes).toBe(queue.writes);
+    const perDelivery = logged.filter((l) => l.level !== 'info');
+    expect(perDelivery).toHaveLength(3);
+    expect(perDelivery).toEqual(
+      expect.arrayContaining([
+        {
+          level: 'debug',
+          message: 'delivery delivered',
+          fields: { deliveryId: 'ok', status: 'delivered', error: null },
+        },
+        {
+          level: 'debug',
+          message: 'delivery retry_scheduled',
+          fields: { deliveryId: 'retry', status: 'retry_scheduled', error: 'HTTP 503' },
+        },
+        {
+          level: 'warn',
+          message: 'delivery is dead',
+          fields: { deliveryId: 'fatal', status: 'dead', error: 'HTTP 404' },
+        },
+      ]),
+    );
+    expect(logged.filter((l) => l.level === 'info')).toEqual([
+      { level: 'info', message: 'deliveries drained', fields: stats },
+    ]);
+    // An idle drain (nothing due) is silent: no summary every two seconds in the logs.
+    await engine.drain();
+    expect(logged).toHaveLength(4);
+  });
+
+  it('refills before every slot is free (default refillAt = concurrency / 4)', async () => {
+    // Staggered latencies free the slots one by one, 10 ms apart.
+    const queue = queueOf(
+      Array.from({ length: 24 }, (_, i) => delivery(`d${String(i)}`, 5 + (i % 8) * 10)),
+    );
+    await createDeliveryEngine(
+      { queue, transport: transportOf(new Map()), clock, logger: silent },
+      { ...options, concurrency: 8, refillAt: undefined },
+    ).drain();
+    expect(queue.recorded).toHaveLength(24);
+    const refills = queue.claims.slice(1, -1); // between the first claim and the empty last one
+    expect(refills.length).toBeGreaterThan(0);
+    expect(refills.every((size) => size >= 2)).toBe(true); // never a claim per freed slot
+    expect(refills.some((size) => size < 8)).toBe(true); // but not waiting for all 8 either
+  });
+
+  it('writes results while long sends are still in flight, at most once per flush interval', async () => {
+    // Margins wide enough for instrumented (mutation) runs: the interval, not the quick send, flushes.
+    const queue = queueOf([delivery('quick', 5), delivery('long', 300)]);
+    const writes: { at: number; ids: string[] }[] = [];
+    const record = queue.record.bind(queue);
+    queue.record = (results, now) => {
+      writes.push({ at: performance.now(), ids: results.map((r) => r.deliveryId) });
+      return record(results, now);
+    };
+    const finishedAt = new Map<string, number>();
+    await createDeliveryEngine(
+      { queue, transport: transportOf(finishedAt), clock, logger: silent },
+      { ...options, flushIntervalMs: 100 },
+    ).drain();
+    expect(writes.map((w) => w.ids)).toEqual([['quick'], ['long']]);
+    expect(writes[0]?.at).toBeLessThan(finishedAt.get('long') ?? 0);
+  });
+
+  it('keeps writes batched when sends finish one by one within the flush interval', async () => {
+    const queue = queueOf(
+      Array.from({ length: 16 }, (_, i) => delivery(`d${String(i)}`, 1 + i * 2)),
+    );
+    const stats = await createDeliveryEngine(
+      { queue, transport: transportOf(new Map()), clock, logger: silent },
+      { ...options, concurrency: 16, flushIntervalMs: 1000 },
+    ).drain();
+    expect(stats).toMatchObject({ claimed: 16, writes: 1 });
+  });
+
+  it('writes a finished batch before claiming the next one', async () => {
+    const queue = queueOf(Array.from({ length: 4 }, (_, i) => delivery(`d${String(i)}`, 5)));
+    const steps: string[] = [];
+    const [claim, record] = [queue.claim.bind(queue), queue.record.bind(queue)];
+    queue.claim = async (now, limit, leaseMs) => {
+      const batch = await claim(now, limit, leaseMs);
+      steps.push(`claim ${String(batch.length)}`);
+      return batch;
+    };
+    queue.record = (results, now) => {
+      steps.push(`record ${String(results.length)}`);
+      return record(results, now);
+    };
+    await createDeliveryEngine(
+      { queue, transport: transportOf(new Map()), clock, logger: silent },
+      { ...options, concurrency: 2, refillAt: 2, flushIntervalMs: 1000 },
+    ).drain();
+    expect(steps).toEqual(['claim 2', 'record 2', 'claim 2', 'record 2', 'claim 0']);
+  });
+
+  it('an idle engine claims even when refillAt exceeds concurrency (no deadlock)', async () => {
+    const queue = queueOf(Array.from({ length: 6 }, (_, i) => delivery(`d${String(i)}`)));
+    const stats = await createDeliveryEngine(
+      { queue, transport: transportOf(new Map()), clock, logger: silent },
+      { ...options, concurrency: 2, refillAt: 5 },
+    ).drain();
+    expect(stats).toMatchObject({ claimed: 6, delivered: 6 });
+  });
+
+  it('a zero drain budget claims nothing', async () => {
+    const queue = queueOf([delivery('a')]);
+    const frozen = { now: () => new Date(0) };
+    const stats = await createDeliveryEngine(
+      { queue, transport: transportOf(new Map()), clock: frozen, logger: silent },
+      { ...options, maxDrainMs: 0 },
+    ).drain();
+    expect(stats).toMatchObject({ claimed: 0, claims: 0 });
   });
 
   it('an empty queue costs one claim and no writes', async () => {
