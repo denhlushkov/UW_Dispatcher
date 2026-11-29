@@ -14,7 +14,8 @@ export default {
   typescriptChecker: { prioritizePerformanceOverAccuracy: true },
   mutate: [
     'src/modules/incident-engine/domain/state-machine.ts',
-    'src/modules/notifications/domain/retry.ts',
+    'packages/delivery-engine/src/policy.ts',
+    'packages/delivery-engine/src/engine.ts',
     'src/modules/notifications/domain/message.ts',
     'src/modules/probes/domain/classify.ts',
     'src/modules/probes/domain/stats.ts',

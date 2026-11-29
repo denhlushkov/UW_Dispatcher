@@ -3,13 +3,12 @@ import type { IncidentEventId } from '../incident-engine/index.js';
 import type { Database } from '../../platform/db/database.js';
 import {
   idempotencyKeyOf,
-  type AttemptOutcome,
   type Delivery,
   type DeliveryAttempt,
   type DeliveryId,
   type DeliveryStatus,
 } from './domain/delivery.js';
-import type { DeliveryDecision } from './domain/retry.js';
+import type { AttemptOutcome, DeliveryDecision } from '@uw/delivery-engine';
 import type { AttemptResult, DeliveriesRepository, NewDelivery } from './ports.js';
 
 function nextAttemptAt(decision: DeliveryDecision, now: Date): Date | null {

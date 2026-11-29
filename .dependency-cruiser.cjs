@@ -134,8 +134,30 @@ module.exports = {
       comment: 'domain/ holds rules and types only: no IO, no frameworks, no infrastructure.',
       from: { path: '^src/modules/[^/]+/domain/', pathNot: TEST_FILE },
       to: {
-        pathNot: ['^src/shared/', '^src/modules/[^/]+/domain/', '^src/modules/[^/]+/index\\.ts$'],
+        // Workspace libraries are pure by the rule libraries-are-standalone.
+        pathNot: [
+          '^src/shared/',
+          '^src/modules/[^/]+/domain/',
+          '^src/modules/[^/]+/index\\.ts$',
+          '^packages/[^/]+/src/',
+        ],
       },
+    },
+    {
+      name: 'libraries-are-standalone',
+      severity: 'error',
+      comment:
+        'A workspace library (packages/*) knows nothing of the application: no src/, no npm packages, no other library (lab 5).',
+      from: { path: '^packages/([^/]+)/src/', pathNot: TEST_FILE },
+      to: { pathNot: '^packages/$1/src/' },
+    },
+    {
+      name: 'delivery-engine-only-in-notifications',
+      severity: 'error',
+      comment:
+        'The delivery engine implements notifications; other modules go through notifications.',
+      from: { path: '^src/', pathNot: ['^src/modules/notifications/', '^src/app/'] },
+      to: { path: '^packages/delivery-engine/' },
     },
 
     // ---------- third-party libraries are confined to their adapters ----------
@@ -181,7 +203,7 @@ module.exports = {
     tsConfig: { fileName: 'tsconfig.json' },
     enhancedResolveOptions: {
       exportsFields: ['exports'],
-      conditionNames: ['import', 'require', 'node', 'default', 'types'],
+      conditionNames: ['source', 'import', 'require', 'node', 'default', 'types'],
       mainFields: ['module', 'main', 'types', 'typings'],
     },
     skipAnalysisNotInRules: true,

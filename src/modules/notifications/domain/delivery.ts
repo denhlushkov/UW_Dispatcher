@@ -1,3 +1,5 @@
+import type { AttemptOutcome } from '@uw/delivery-engine';
+
 import type { Brand } from '../../../shared/brand.js';
 import type { ChannelId } from '../../catalog/index.js';
 import type { IncidentEventId } from '../../incident-engine/index.js';
@@ -36,8 +38,6 @@ export function idempotencyKeyOf(incidentEventId: IncidentEventId, channelId: Ch
   return `${incidentEventId}:${channelId}`;
 }
 
-export type AttemptOutcome = 'success' | 'retryable' | 'fatal';
-
 /** Append-only journal row. `attemptNo` is monotonic across manual retries (SC-05). */
 export interface DeliveryAttempt {
   deliveryId: DeliveryId;
@@ -48,17 +48,3 @@ export interface DeliveryAttempt {
   responseStatus: number | null;
   error: string | null;
 }
-
-/** Exponential backoff with full jitter, capped; exhausted attempts => `dead`. */
-export interface RetryPolicy {
-  maxAttempts: number;
-  baseDelayMs: number;
-  maxDelayMs: number;
-}
-
-/** spec SC-05: 2 s base, 10 min cap, 14 attempts: the backoff ceilings add up to ~57 min. */
-export const DEFAULT_RETRY_POLICY: RetryPolicy = {
-  maxAttempts: 14,
-  baseDelayMs: 2_000,
-  maxDelayMs: 600_000,
-};

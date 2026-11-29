@@ -1,7 +1,7 @@
 import type { AlertChannel } from '../../catalog/index.js';
 import type { OutboundFetch } from '../../../platform/net/outbound-http.js';
 import { renderText, type AlertMessage } from '../domain/message.js';
-import type { SendOutcome } from '../domain/retry.js';
+import type { SendOutcome } from '@uw/delivery-engine';
 import type { ChannelSender } from '../ports.js';
 import { notConfigured, postJson } from './http.js';
 

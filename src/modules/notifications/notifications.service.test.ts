@@ -19,7 +19,7 @@ import { createLogger } from '../../platform/logger.js';
 import { ConflictError, NotFoundError } from '../../shared/errors.js';
 import { DeliveriesService } from './deliveries.service.js';
 import { DispatchService } from './dispatch.service.js';
-import type { SendOutcome } from './domain/retry.js';
+import type { SendOutcome } from '@uw/delivery-engine';
 import { createMemoryDeliveries } from './memory.js';
 import type { DeliveryId } from './domain/delivery.js';
 import type {

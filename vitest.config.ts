@@ -1,8 +1,19 @@
+import { fileURLToPath } from 'node:url';
+
 import { defineConfig } from 'vitest/config';
+
+/** Workspace libraries run from their sources in tests (no build step needed). */
+const resolve = {
+  alias: {
+    '@uw/delivery-engine': fileURLToPath(
+      new URL('./packages/delivery-engine/src/index.ts', import.meta.url),
+    ),
+  },
+};
 
 /**
  * Test levels (standards/checks.md):
- * - unit        co-located src/**\/*.test.ts: no IO, in-memory adapters;
+ * - unit        co-located src/**\/*.test.ts and packages/*\/src: no IO, in-memory adapters;
  * - integration test/integration: real PostgreSQL / Redis / HTTP, a fresh database per run;
  * - e2e         test/e2e: the *built* api and worker processes against real infrastructure;
  * - smoke       test/smoke: boots the built artifact and probes /health.
@@ -18,8 +29,16 @@ const infra = {
 export default defineConfig({
   test: {
     projects: [
-      { test: { name: 'unit', include: ['src/**/*.test.ts'], environment: 'node' } },
       {
+        resolve,
+        test: {
+          name: 'unit',
+          include: ['src/**/*.test.ts', 'packages/*/src/**/*.test.ts'],
+          environment: 'node',
+        },
+      },
+      {
+        resolve,
         test: {
           name: 'integration',
           include: ['test/integration/**/*.test.ts'],
@@ -29,6 +48,7 @@ export default defineConfig({
         },
       },
       {
+        resolve,
         test: {
           name: 'e2e',
           include: ['test/e2e/**/*.test.ts'],
@@ -48,8 +68,8 @@ export default defineConfig({
     ],
     coverage: {
       provider: 'v8',
-      include: ['src/**/*.ts'],
-      exclude: ['src/**/*.test.ts', 'src/app/*.main.ts'],
+      include: ['src/**/*.ts', 'packages/*/src/**/*.ts'],
+      exclude: ['**/*.test.ts', 'src/app/*.main.ts'],
       reporter: ['text-summary', 'html', 'json-summary'],
       reportsDirectory: 'reports/coverage',
       // Branch coverage of the critical logic is enforced, not just reported (standards/checks.md).
@@ -63,6 +83,8 @@ export default defineConfig({
         },
         // Every domain rule: classification, backoff, validation, statistics.
         'src/modules/*/domain/**': { branches: 95, lines: 100 },
+        // The extracted library (lab 5): its retry policy and pipeline.
+        'packages/*/src/**': { branches: 90, lines: 95 },
         // Business operations and access checks.
         'src/modules/*/*.service.ts': { branches: 80, lines: 90 },
         statements: 80,

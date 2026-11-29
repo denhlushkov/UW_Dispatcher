@@ -8,7 +8,7 @@ import type {
 import type { IncidentEvent, IncidentEventId, PendingEvent } from '../incident-engine/index.js';
 import type { Delivery, DeliveryAttempt, DeliveryId, DeliveryStatus } from './domain/delivery.js';
 import type { AlertMessage } from './domain/message.js';
-import type { DeliveryDecision, SendOutcome } from './domain/retry.js';
+import type { DeliveryDecision, SendOutcome } from '@uw/delivery-engine';
 
 export interface NewDelivery {
   incidentEventId: IncidentEventId;

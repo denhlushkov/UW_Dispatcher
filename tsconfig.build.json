@@ -5,7 +5,8 @@
     "noEmit": false,
     "rootDir": "src",
     "outDir": "dist",
-    "declaration": false
+    "declaration": false,
+    "customConditions": []
   },
   "include": ["src"],
   "exclude": ["**/*.test.ts"]

@@ -189,30 +189,32 @@ scripts/check-docs.ts    # перевірка стандартів докуме�
 коміт (pre-commit) та CI. `npm run docs:check` перевіряє, що кожне правило конфігурації описане
 тут ([ADR-0005](adr/0005-module-boundaries-as-code.md)).
 
-| Правило                              | Що забороняє                                                       | Навіщо                                                                     |
-| ------------------------------------ | ------------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| `no-circular`                        | Цикли імпортів.                                                    | Порядок ініціалізації визначений; модуль можна винести в сервіс.           |
-| `no-orphans`                         | Файли, які ніхто не імпортує й які нічого не імпортують.           | Мертвий код.                                                               |
-| `not-to-unresolvable`                | Імпорти, що не резолвляться.                                       | Зламані шляхи ловляться до збірки.                                         |
-| `no-undeclared-packages`             | npm-імпорти, не оголошені в `package.json`.                        | Транзитивні залежності не «протікають» у код.                              |
-| `no-dev-deps-in-runtime`             | Runtime-код, що імпортує devDependencies.                          | У production-образі devDependencies немає.                                 |
-| `no-tests-from-runtime`              | Runtime-код, що імпортує тести.                                    | Тестовий код не потрапляє в збірку.                                        |
-| `shared-is-pure`                     | `shared/` імпортує будь-що поза `shared/`.                         | Ядро без залежностей, доступне всім шарам.                                 |
-| `platform-knows-no-business`         | `platform/` імпортує модулі, `api` чи `app`.                       | Інфраструктура перевикористовується без бізнес-контексту.                  |
-| `modules-know-no-transport`          | Модулі імпортують `api` чи `app`.                                  | Ті самі сервіси працюють у api- і worker-процесі.                          |
-| `api-does-not-know-composition-root` | `api` імпортує `app`.                                              | Транспорт не знає, як збираються залежності.                               |
-| `module-public-api-only`             | Імпорт внутрішніх файлів іншого модуля (оминаючи `index.ts`).      | Модуль можна рефакторити всередині, не ламаючи інших.                      |
-| `outer-layers-use-public-api`        | `api`/`app` імпортують внутрішні файли модулів.                    | Те саме для зовнішніх шарів.                                               |
-| `catalog-is-upstream`                | `catalog` імпортує `probes`, `incident-engine`, `notifications`.   | Конфігурація не залежить від конвеєра.                                     |
-| `probes-do-not-know-consumers`       | `probes` імпортує `incident-engine` чи `notifications`.            | Результат публікується через порт `CheckResultHandler`.                    |
-| `incident-engine-does-not-send`      | `incident-engine` імпортує `notifications`.                        | Події пишуться в outbox; доставка — відповідальність споживача (ADR-0003). |
-| `notifications-do-not-probe`         | `notifications` імпортує `probes`.                                 | Сповіщення залежать лише від контракту подій.                              |
-| `domain-is-pure`                     | `domain/` імпортує платформу, npm-пакети, IO або не-доменні файли. | Доменні правила тестуються без моків і детерміновано.                      |
-| `http-framework-only-in-api`         | Fastify поза `api`/`app`.                                          | Worker не тягне HTTP-фреймворк; бізнес-код не знає HTTP.                   |
-| `sql-only-in-repositories`           | Драйвер БД поза `*.repository.ts` і `platform/db`.                 | SQL і транзакції лише в репозиторіях (вимога Лаб 2).                       |
-| `db-only-in-repositories`            | `platform/db` (обгортка з SQL-тегом) поза репозиторіями й `app`.   | Інакше маршрут міг би писати SQL через `Database`, оминувши правило вище.  |
-| `queue-only-in-platform`             | BullMQ/ioredis поза `platform/queue`.                              | Планувальник замінюваний (in-memory для тестів, ADR-0002).                 |
-| `logger-impl-only-in-platform`       | Прямий імпорт `pino` поза `platform/`.                             | Кожен рядок логу проходить через логер з `bpId` (NFR-05).                  |
+| Правило                                 | Що забороняє                                                            | Навіщо                                                                                             |
+| --------------------------------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `no-circular`                           | Цикли імпортів.                                                         | Порядок ініціалізації визначений; модуль можна винести в сервіс.                                   |
+| `no-orphans`                            | Файли, які ніхто не імпортує й які нічого не імпортують.                | Мертвий код.                                                                                       |
+| `not-to-unresolvable`                   | Імпорти, що не резолвляться.                                            | Зламані шляхи ловляться до збірки.                                                                 |
+| `no-undeclared-packages`                | npm-імпорти, не оголошені в `package.json`.                             | Транзитивні залежності не «протікають» у код.                                                      |
+| `no-dev-deps-in-runtime`                | Runtime-код, що імпортує devDependencies.                               | У production-образі devDependencies немає.                                                         |
+| `no-tests-from-runtime`                 | Runtime-код, що імпортує тести.                                         | Тестовий код не потрапляє в збірку.                                                                |
+| `shared-is-pure`                        | `shared/` імпортує будь-що поза `shared/`.                              | Ядро без залежностей, доступне всім шарам.                                                         |
+| `platform-knows-no-business`            | `platform/` імпортує модулі, `api` чи `app`.                            | Інфраструктура перевикористовується без бізнес-контексту.                                          |
+| `modules-know-no-transport`             | Модулі імпортують `api` чи `app`.                                       | Ті самі сервіси працюють у api- і worker-процесі.                                                  |
+| `api-does-not-know-composition-root`    | `api` імпортує `app`.                                                   | Транспорт не знає, як збираються залежності.                                                       |
+| `module-public-api-only`                | Імпорт внутрішніх файлів іншого модуля (оминаючи `index.ts`).           | Модуль можна рефакторити всередині, не ламаючи інших.                                              |
+| `outer-layers-use-public-api`           | `api`/`app` імпортують внутрішні файли модулів.                         | Те саме для зовнішніх шарів.                                                                       |
+| `catalog-is-upstream`                   | `catalog` імпортує `probes`, `incident-engine`, `notifications`.        | Конфігурація не залежить від конвеєра.                                                             |
+| `probes-do-not-know-consumers`          | `probes` імпортує `incident-engine` чи `notifications`.                 | Результат публікується через порт `CheckResultHandler`.                                            |
+| `incident-engine-does-not-send`         | `incident-engine` імпортує `notifications`.                             | Події пишуться в outbox; доставка — відповідальність споживача (ADR-0003).                         |
+| `notifications-do-not-probe`            | `notifications` імпортує `probes`.                                      | Сповіщення залежать лише від контракту подій.                                                      |
+| `domain-is-pure`                        | `domain/` імпортує платформу, npm-пакети, IO або не-доменні файли.      | Доменні правила тестуються без моків і детерміновано.                                              |
+| `libraries-are-standalone`              | Бібліотека `packages/*` імпортує `src/`, npm-пакети чи іншу бібліотеку. | Бібліотека отримує все через DI-порти; її можна винести в окремий репозиторій без змін (ADR-0010). |
+| `delivery-engine-only-in-notifications` | `@uw/delivery-engine` поза `notifications` і `app`.                     | Двигун — реалізація модуля `notifications`; інші модулі ходять через його `index.ts`.              |
+| `http-framework-only-in-api`            | Fastify поза `api`/`app`.                                               | Worker не тягне HTTP-фреймворк; бізнес-код не знає HTTP.                                           |
+| `sql-only-in-repositories`              | Драйвер БД поза `*.repository.ts` і `platform/db`.                      | SQL і транзакції лише в репозиторіях (вимога Лаб 2).                                               |
+| `db-only-in-repositories`               | `platform/db` (обгортка з SQL-тегом) поза репозиторіями й `app`.        | Інакше маршрут міг би писати SQL через `Database`, оминувши правило вище.                          |
+| `queue-only-in-platform`                | BullMQ/ioredis поза `platform/queue`.                                   | Планувальник замінюваний (in-memory для тестів, ADR-0002).                                         |
+| `logger-impl-only-in-platform`          | Прямий імпорт `pino` поза `platform/`.                                  | Кожен рядок логу проходить через логер з `bpId` (NFR-05).                                          |
 
 ### 3.5 Взаємодія модулів
 

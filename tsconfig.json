@@ -19,7 +19,8 @@
     "resolveJsonModule": true,
     "skipLibCheck": true,
     "sourceMap": true,
-    "noEmit": true
+    "noEmit": true,
+    "customConditions": ["source"]
   },
-  "include": ["src", "test", "scripts", "*.ts"]
+  "include": ["src", "test", "scripts", "packages/*/src", "*.ts"]
 }

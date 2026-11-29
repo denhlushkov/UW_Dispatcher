@@ -1,5 +1,5 @@
 import { isBlockedTarget, type OutboundFetch } from '../../../platform/net/outbound-http.js';
-import { classifyHttpStatus, type SendOutcome } from '../domain/retry.js';
+import { classifyHttpStatus, type SendOutcome } from '@uw/delivery-engine';
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 
