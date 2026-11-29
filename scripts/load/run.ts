@@ -35,6 +35,8 @@ const DURATION_MS = Number(process.env['LOAD_DURATION_S'] ?? 8) * 1000;
 const CONCURRENCY = Number(process.env['LOAD_CONCURRENCY'] ?? 32);
 const MONITORS = Number(process.env['LOAD_MONITORS'] ?? 200);
 const STORM = Number(process.env['LOAD_STORM'] ?? 300);
+// The slow channel answers after this long; stay below the senders' 10 s timeout.
+const SLOW_MS = Number(process.env['LOAD_SLOW_MS'] ?? 3000);
 // Flags work where env prefixes do not (npm scripts on Windows): --profile, --scenarios=LS-01,LS-04.
 function flag(name: string): string | undefined {
   const arg = process.argv.find((a) => a === `--${name}` || a.startsWith(`--${name}=`));
@@ -251,7 +253,7 @@ async function main(): Promise<void> {
   const healthy = await fakeTarget({ status: 200, latencyMs: 20 });
   const failingState = { status: 500, latencyMs: 20 };
   const failing = await fakeTarget(failingState);
-  const receiver = await fakeReceiver(3000);
+  const receiver = await fakeReceiver(SLOW_MS);
 
   const env: NodeJS.ProcessEnv = {
     ...process.env,
@@ -462,7 +464,7 @@ async function main(): Promise<void> {
     const sp = (pick: (r: (typeof runs)[number]) => number): string =>
       fmt(spread(runs.map(pick)), 2);
     console.log(
-      `\n### LS-04 — incident storm: ${String(STORM)} monitors down at once, 10 % slow channel (3 s) (${String(runs.length)} runs)`,
+      `\n### LS-04 — incident storm: ${String(STORM)} monitors down at once, 10 % slow channel (${String(SLOW_MS / 1000)} s) (${String(runs.length)} runs)`,
     );
     console.log(`| metric | mean ± sd [min–max] |\n| --- | --- |`);
     console.log(`| all delivered after, s | ${sp((r) => r.drainS)} |`);

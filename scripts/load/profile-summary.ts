@@ -4,6 +4,7 @@
  * by self time. Usage: tsx scripts/load/profile-summary.ts reports/profile/api.cpuprofile
  */
 import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 
 interface ProfileNode {
   id: number;
@@ -65,4 +66,7 @@ export function summarizeProfile(path: string, top = 15): string {
   return lines.join('\n');
 }
 
-if (process.argv[2]) console.log(summarizeProfile(process.argv[2]));
+// CLI only when run directly: run.ts imports summarizeProfile with its own flags in argv.
+const entry = process.argv[1];
+if (entry !== undefined && import.meta.url === pathToFileURL(entry).href && process.argv[2])
+  console.log(summarizeProfile(process.argv[2]));
