@@ -27,6 +27,7 @@ Email або Webhook з гарантією at-least-once, експоненцій
 | Архітектурні рішення | [adr/](adr/README.md)                                                                                                                                                        |
 | Інженерні стандарти  | [standards/](standards/README.md)                                                                                                                                            |
 | Захист лабораторних  | [Лаб 1](defense/lab1/DEFENSE.md) · [Лаб 2](defense/lab2/DEFENSE.md) · [Лаб 3](defense/lab3/DEFENSE.md) · [Лаб 4](defense/lab4/DEFENSE.md) · [Лаб 5](defense/lab5/DEFENSE.md) |
+| Використання AI      | [ai/](ai/README.md): Лаб 4 — інструмент, промпти дослівно, правки студента                                                                                                   |
 
 ## Стек
 
@@ -127,6 +128,7 @@ packages/
 adr/            # архітектурні рішення (MADR)
 standards/      # інженерні стандарти курсу
 defense/        # матеріали захисту лабораторних
+ai/             # декларація використання AI: промпти дослівно, правки студента
 scripts/        # перевірка стандартів документації; load/ — навантаження, профілі, EXPLAIN
 migrations/     # схема БД (SQL)
 test/           # integration · e2e · smoke · support (глобальне налаштування тестової БД)
