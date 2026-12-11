@@ -49,10 +49,11 @@ protection, діє й для адміністратора). Після мерд�
 
 ## CI
 
-`.github/workflows/ci.yml`: на кожен push і PR у `main` — `npm ci`, `npm run verify`,
-`npm audit --audit-level=high`. Червоний CI блокує merge: на `main` увімкнено branch protection з
-обов'язковим статусом `verify` (діє й для адміністратора), тож зміни потрапляють у `main` лише
-через PR із зеленим CI.
+`.github/workflows/ci.yml`: на кожен push і PR у `main` — джоби `verify` (`npm run verify`,
+`npm audit --audit-level=high`), `test-all`, `mutation`, `image` (склад — [spec §3.7](../spec.md#37-збірка-ci-та-доставка)).
+Червоний CI блокує merge: branch protection на `main` вимагає всі чотири статуси саме від GitHub
+Actions, гілку, актуальну відносно `main`, і діє й для адміністратора. Тож зміни потрапляють у
+`main` лише через PR із зеленим CI.
 
 ## Правила
 
