@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+/** Same prefix as catalog's API_KEY_PREFIX; platform does not import from modules. */
+const API_KEY_PREFIX = 'uwk_';
+
 const ms = (fallback: number): z.ZodDefault<z.ZodCoercedNumber> =>
   z.coerce.number().int().positive().default(fallback);
 
@@ -28,8 +31,18 @@ const EnvSchema = z
     RENDER_GIT_COMMIT: z.string().min(1).optional(),
     /** Public base URL of this deployment (the staging seed monitors itself through it). */
     PUBLIC_URL: z.url().optional(),
-    /** API key of the seeded demo user outside memory mode: a secret of the environment. */
-    DEMO_API_KEY: z.string().startsWith('uwk_').min(24).optional(),
+    /**
+     * API key of the seeded demo user outside memory mode: a secret of the environment.
+     * A bare secret (Render's generateValue makes one) gets the uwk_ prefix, so the key to
+     * send is uwk_<the value>; a value that already has the prefix is taken as it is.
+     */
+    DEMO_API_KEY: z
+      .string()
+      .trim()
+      .min(20)
+      .transform((key) => (key.startsWith(API_KEY_PREFIX) ? key : `${API_KEY_PREFIX}${key}`))
+      .refine((key) => key.length >= 24, { error: 'too short' })
+      .optional(),
     DATABASE_URL: z.url().optional(),
     DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
     REDIS_URL: z.url().optional(),
