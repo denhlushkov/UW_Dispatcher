@@ -74,7 +74,7 @@ npm run dev:worker     # перевірки, інциденти, розсилк�
 
 ```bash
 docker build --build-arg GIT_SHA=$(git rev-parse HEAD) -t uw-dispatcher .   # той самий образ, що на staging
-curl https://<staging>/version                                              # який коміт задеплоєно
+curl https://uw-dispatcher-staging.onrender.com/version                      # який коміт задеплоєно
 ```
 
 ## Продуктивність
